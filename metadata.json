@@ -1,0 +1,6 @@
+{
+  "name": "Routine Planner",
+  "description": "Offline-first 45/50-day 9-step routine planner and Kotlin Clean MVVM Android project workspace with Room, WorkManager, AlarmManager, and Calendar integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

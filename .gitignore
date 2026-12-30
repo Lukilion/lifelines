@@ -1,0 +1,28 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+Thumbs.db
+*.log
+.env*
+!.env.example
+.aistudio/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Capacitor Android build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+*.jks
+*.keystore
+
+# Capacitor iOS build artifacts
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+
