@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -112,6 +112,43 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   const [remindersEnabled, setRemindersEnabled] = useState<boolean>(true);
   const [savedToast, setSavedToast] = useState<string | null>(null);
 
+  useEffect(() => {
+    setPainDraft(symptomLog?.painScore ?? 3);
+    setNotesDraft(symptomLog?.notes ?? '');
+  }, [selectedDay, symptomLog]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.history.state?.lifelinesTab) {
+      window.history.replaceState({ lifelinesTab: 'splash' }, '');
+    }
+    const handlePopState = (event: PopStateEvent) => {
+      const targetTab = event.state?.lifelinesTab;
+      if (
+        targetTab === 'splash' ||
+        targetTab === 'steps' ||
+        targetTab === 'profile' ||
+        targetTab === 'history' ||
+        targetTab === 'settings'
+      ) {
+        setActiveTab(targetTab);
+      } else {
+        setActiveTab('splash');
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateTab = (nextTab: MobileTab) => {
+    setActiveTab((prev) => {
+      if (prev !== nextTab && typeof window !== 'undefined') {
+        window.history.pushState({ lifelinesTab: nextTab }, '');
+      }
+      return nextTab;
+    });
+  };
+
   const dayCompletions = useMemo(() => {
     const map = new Map<number, boolean>();
     completions
@@ -217,7 +254,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         <div className="relative pt-10 pb-8 px-7 bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] rounded-t-[48px] shadow-[0_-10px_30px_rgba(0,130,200,0.22)]">
           <button
             type="button"
-            onClick={() => setActiveTab('steps')}
+            onClick={() => navigateTab('steps')}
             className="w-full py-4 rounded-full bg-gradient-to-b from-[#FFFFFF] via-[#F4F7FB] to-[#DCE5F0] text-[#0D3559] font-extrabold text-sm tracking-[0.08em] uppercase shadow-[0_10px_24px_rgba(6,74,116,0.28),inset_0_2px_2px_#FFFFFF] active:scale-[0.98] transition-transform"
           >
             CONTINUE DAY {selectedDay}
@@ -247,7 +284,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         <div className="px-5 pt-3 pb-2 flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setActiveTab('splash')}
+            onClick={() => navigateTab('splash')}
             aria-label="Back to launch screen"
             className="w-9 h-9 rounded-full bg-[#EEF2F7] text-[#0D3559] flex items-center justify-center shadow-[4px_4px_10px_#CBD6E4,-4px_-4px_10px_#FFFFFF]"
           >
@@ -270,7 +307,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => setActiveTab(activeTab === 'settings' ? 'steps' : 'settings')}
+              onClick={() => navigateTab(activeTab === 'settings' ? 'steps' : 'settings')}
               aria-label="Open menu"
               className="w-9 h-9 rounded-full bg-gradient-to-br from-[#00E5F5] to-[#0082C8] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(0,145,212,0.35)]"
             >
@@ -531,7 +568,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 {
                   label: 'Alarms',
                   icon: Clock,
-                  onClick: () => setActiveTab('settings'),
+                  onClick: () => navigateTab('settings'),
                 },
                 {
                   label: 'Check-In',
@@ -541,7 +578,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 {
                   label: 'History',
                   icon: Calendar,
-                  onClick: () => setActiveTab('history'),
+                  onClick: () => navigateTab('history'),
                 },
               ].map((item) => {
                 const Icon = item.icon;
@@ -578,7 +615,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                   type="button"
                   onClick={() => {
                     onSelectDay(day.dayNumber);
-                    setActiveTab('steps');
+                    navigateTab('steps');
                   }}
                   className="w-full p-3.5 rounded-[20px] bg-gradient-to-b from-[#FAFBFD] to-[#E6EDF5] shadow-[5px_5px_12px_rgba(162,184,206,0.42),-4px_-4px_10px_#FFFFFF] flex items-center justify-between text-left"
                 >
@@ -671,7 +708,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('splash')}
+                  onClick={() => navigateTab('splash')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EEF2F7] text-[#0D3559] text-xs font-bold shadow-[3px_3px_7px_#CBD6E4,-3px_-3px_7px_#FFFFFF]"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -691,7 +728,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         <div className="max-w-md mx-auto h-16 px-4 rounded-full bg-gradient-to-b from-[#FAFBFD] to-[#E6EDF5] shadow-[8px_8px_18px_rgba(146,174,198,0.5),-6px_-6px_14px_rgba(255,255,255,0.95)] flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setActiveTab('history')}
+            onClick={() => navigateTab('history')}
             aria-label="History"
             className={`p-2 transition-colors ${
               activeTab === 'history' ? 'text-[#0082C8]' : 'text-[#54B8DC]'
@@ -702,7 +739,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
           <button
             type="button"
-            onClick={() => setActiveTab('profile')}
+            onClick={() => navigateTab('profile')}
             aria-label="Cycle summary"
             className={`p-2 transition-colors ${
               activeTab === 'profile' ? 'text-[#0082C8]' : 'text-[#54B8DC]'
@@ -714,7 +751,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           {/* Center Floating Glowing Cyan Circle */}
           <button
             type="button"
-            onClick={() => setActiveTab('steps')}
+            onClick={() => navigateTab('steps')}
             aria-label="Daily steps"
             className="w-13 h-13 -mt-5 rounded-full bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white flex items-center justify-center shadow-[0_8px_20px_rgba(0,152,216,0.48),inset_0_1px_2px_rgba(255,255,255,0.65)] active:scale-95 transition-transform"
           >
@@ -724,7 +761,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           <button
             type="button"
             onClick={() => {
-              setActiveTab('profile');
+              navigateTab('profile');
               setOpenAccordion('checkin');
             }}
             aria-label="Check-in alerts"
@@ -735,7 +772,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
           <button
             type="button"
-            onClick={() => setActiveTab('settings')}
+            onClick={() => navigateTab('settings')}
             aria-label="Settings"
             className={`p-2 transition-colors ${
               activeTab === 'settings' ? 'text-[#0082C8]' : 'text-[#54B8DC]'

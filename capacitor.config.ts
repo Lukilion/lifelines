@@ -6,10 +6,13 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     androidScheme: 'https',
+    cleartext: false,
   },
   android: {
     backgroundColor: '#EEF2F7',
     allowMixedContent: false,
+    captureInput: true,
+    webContentsDebuggingEnabled: false,
   },
   ios: {
     backgroundColor: '#EEF2F7',

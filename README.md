@@ -14,29 +14,31 @@ npm install
 npm run dev
 ```
 
-## Build a Mobile App with Capacitor (Android)
+## Build a Mobile App with Capacitor (Android `.apk`)
 
-1. Install dependencies and build the web bundle:
+### One-Command Local APK Build
+1. Install dependencies (first time):
    ```bash
    npm install
-   npm run build
    ```
-
-2. Install the Capacitor Android platform and initialize the native project:
+2. Build a ready-to-install Debug APK (`release/LifeLines-debug.apk`):
    ```bash
-   npm install @capacitor/android
-   npm run cap:add:android
+   npm run apk:debug
    ```
-
-3. Sync your latest web build into the Android project:
+3. Build a Release APK (`release/LifeLines-release.apk` or `release/LifeLines-release-unsigned.apk`):
    ```bash
-   npm run cap:sync
+   npm run apk:release
    ```
+   To sign release APKs, copy `android/keystore.properties.example` to `android/keystore.properties` (gitignored) and fill in your keystore credentials, or set `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
 
-4. Open in Android Studio (or build via Gradle / VS Code Ionic extension):
-   ```bash
-   npm run cap:open:android
-   ```
+### Open in Android Studio
+```bash
+npm run android:sync
+npm run cap:open:android
+```
+
+### Automatic GitHub Actions APK Builds
+Every push to `main` (or manual **Run workflow** dispatch) runs `.github/workflows/android-apk.yml` on GitHub Actions and publishes `LifeLines-debug-apk` and `LifeLines-release-apk` as downloadable workflow artifacts.
 
 ### Optional: iOS (macOS + Xcode)
 ```bash
