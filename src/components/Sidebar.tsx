@@ -13,21 +13,11 @@ import {
   Search,
   Settings,
 } from 'lucide-react';
+import { AppLanguage, URDU_STEPS_BY_ID } from '../data/i18n';
+import { DESKTOP_STRINGS, DesktopRoute } from '../data/desktopI18n';
 import { DayHistorySummary, PlanDuration, StepItem } from '../types/routine';
 
-export type DesktopRoute =
-  | 'dashboard'
-  | 'today'
-  | 'plan'
-  | 'logs'
-  | 'alarms'
-  | 'missed'
-  | 'calendar'
-  | 'analytics'
-  | 'journal'
-  | 'backup'
-  | 'settings'
-  | 'help';
+export type { DesktopRoute } from '../data/desktopI18n';
 
 export interface SidebarCycleInfo {
   durationDays: PlanDuration;
@@ -35,6 +25,7 @@ export interface SidebarCycleInfo {
 }
 
 interface SidebarProps {
+  language: AppLanguage;
   activeRoute: DesktopRoute;
   onNavigate: (route: DesktopRoute) => void;
   searchQuery: string;
@@ -47,26 +38,25 @@ interface SidebarProps {
   onSelectStep: (stepId: number) => void;
 }
 
-const ROUTINE_ROUTES: { id: DesktopRoute; label: string; icon: React.ElementType }[] = [
-  { id: 'today', label: "Today's 9 Steps", icon: ListChecks },
-  { id: 'plan', label: '45/50-Day Plan', icon: CalendarDays },
-  { id: 'logs', label: 'Daily Logs', icon: Activity },
-  { id: 'alarms', label: 'Alarms & Reminders', icon: AlarmClock },
-  { id: 'missed', label: 'Missed & Overdue', icon: AlarmClock },
-  { id: 'calendar', label: 'Calendar Sync', icon: CalendarDays },
+const ROUTINE_ROUTES: { id: DesktopRoute; icon: React.ElementType }[] = [
+  { id: 'today', icon: ListChecks },
+  { id: 'plan', icon: CalendarDays },
+  { id: 'logs', icon: Activity },
+  { id: 'alarms', icon: AlarmClock },
+  { id: 'missed', icon: AlarmClock },
+  { id: 'calendar', icon: CalendarDays },
 ];
 
 const OTHER_GROUPS: {
   id: 'analytics' | 'journal' | 'backup' | 'settings' | 'help';
-  label: string;
-  childLabel: string;
+  childKey: 'overview' | 'reflections' | 'localBackups' | 'preferences' | 'quickGuide';
   icon: React.ElementType;
 }[] = [
-  { id: 'analytics', label: 'Analytics', childLabel: 'Overview', icon: Activity },
-  { id: 'journal', label: 'Journal & Notes', childLabel: 'Reflections', icon: BookOpen },
-  { id: 'backup', label: 'Backup & Data', childLabel: 'Local backups', icon: Database },
-  { id: 'settings', label: 'Settings', childLabel: 'Preferences', icon: Settings },
-  { id: 'help', label: 'Help', childLabel: 'Quick guide', icon: CircleHelp },
+  { id: 'analytics', childKey: 'overview', icon: Activity },
+  { id: 'journal', childKey: 'reflections', icon: BookOpen },
+  { id: 'backup', childKey: 'localBackups', icon: Database },
+  { id: 'settings', childKey: 'preferences', icon: Settings },
+  { id: 'help', childKey: 'quickGuide', icon: CircleHelp },
 ];
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -80,6 +70,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
+  language,
   activeRoute,
   onNavigate,
   searchQuery,
@@ -91,6 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectDay,
   onSelectStep,
 }) => {
+  const strings = DESKTOP_STRINGS[language];
   const searchRef = useRef<HTMLInputElement>(null);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     routine: true,
@@ -100,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     settings: false,
     help: false,
   });
-  const query = searchQuery.trim().toLocaleLowerCase();
+  const query = searchQuery.trim().toLocaleLowerCase(language === 'ur' ? 'ur-PK' : 'en-US');
 
   useEffect(() => {
     const handleSlashShortcut = (event: KeyboardEvent) => {
@@ -123,56 +115,63 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const matchingPages = useMemo(() => {
     if (!query) return [];
-    return [
-      { id: 'dashboard' as const, label: 'Dashboard', description: 'Today at a glance' },
-      ...ROUTINE_ROUTES.map((route) => ({
-        id: route.id,
-        label: route.label,
-        description: 'Routine',
-      })),
-      ...OTHER_GROUPS.map((route) => ({
-        id: route.id,
-        label: route.label,
-        description: 'Workspace',
-      })),
-    ]
+    const routes: DesktopRoute[] = [
+      'dashboard',
+      ...ROUTINE_ROUTES.map((route) => route.id),
+      ...OTHER_GROUPS.map((route) => route.id),
+    ];
+    return routes
+      .map((id) => ({
+        id,
+        label: strings.pageMeta[id].title(cycleInfo.durationDays),
+        description:
+          id === 'dashboard' || OTHER_GROUPS.some((group) => group.id === id)
+            ? strings.sidebar.workspace
+            : strings.sidebar.routine,
+      }))
       .filter((item) => item.label.toLocaleLowerCase().includes(query))
       .slice(0, 4);
-  }, [query]);
+  }, [cycleInfo.durationDays, query, strings]);
 
   const matchingSteps = useMemo(() => {
     if (!query) return [];
     return steps
-      .filter(
-        (step) =>
-          step.title.toLocaleLowerCase().includes(query) ||
-          step.ingredientsEnglish.some((ingredient) =>
-            ingredient.toLocaleLowerCase().includes(query)
-          ) ||
-          step.ingredientsLocal.some((ingredient) =>
-            ingredient.toLocaleLowerCase().includes(query)
-          )
-      )
+      .filter((step) => {
+        const urduContent = URDU_STEPS_BY_ID[step.stepId];
+        const searchableText = [
+          step.title,
+          ...step.ingredientsEnglish,
+          ...step.ingredientsLocal,
+          ...(language === 'ur' && urduContent
+            ? [urduContent.title, ...urduContent.ingredients, urduContent.prepNote]
+            : []),
+        ];
+        return searchableText.some((text) =>
+          text.toLocaleLowerCase(language === 'ur' ? 'ur-PK' : 'en-US').includes(query)
+        );
+      })
       .slice(0, 4);
-  }, [query, steps]);
+  }, [language, query, steps]);
 
   const matchingLogs = useMemo(() => {
     if (!query) return [];
     return summaries
       .filter((day) => {
-        const note = day.symptomLog?.notes?.toLocaleLowerCase() ?? '';
+        const note =
+          day.symptomLog?.notes?.toLocaleLowerCase(language === 'ur' ? 'ur-PK' : 'en-US') ?? '';
         return (
           `day ${day.dayNumber}`.includes(query) ||
+          `دن ${day.dayNumber}`.includes(query) ||
           note.includes(query) ||
           String(day.symptomLog?.painScore ?? '').includes(query)
         );
       })
       .slice(0, 4);
-  }, [query, summaries]);
+  }, [language, query, summaries]);
 
   const matchingDayNumber = useMemo(() => {
     if (!query) return null;
-    const match = query.match(/^(?:day\s*)?(\d+)$/);
+    const match = query.match(/^(?:day\s*|دن\s*)?(\d+)$/);
     if (!match) return null;
     const day = Number(match[1]);
     return day >= 1 && day <= cycleInfo.durationDays ? day : null;
@@ -285,14 +284,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <img
             src="./lifelines-icon.png"
             alt=""
-            className="h-10 w-10 rounded-xl border border-purple-100 bg-white object-contain p-0.5"
+            className="h-10 w-10 shrink-0 object-contain"
           />
           <div className="min-w-0">
             <p className="truncate text-[15px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Life Lines
+              {language === 'ur' ? 'لائف لائنز' : 'Life Lines'}
             </p>
             <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-              {cycleInfo.durationDays}-Day Routine
+              {strings.sidebar.brandCycle(cycleInfo.durationDays)}
             </p>
           </div>
         </div>
@@ -309,21 +308,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="search"
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.target.value)}
-            placeholder="Search steps, days, logs..."
-            aria-label="Search routine steps, days, logs, and views"
+            placeholder={strings.sidebar.searchPlaceholder}
+            aria-label={strings.sidebar.searchLabel}
             className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 ps-9 pe-10 text-xs text-slate-800 outline-none transition focus:border-[#C34AFD]/60 focus:bg-white focus:ring-2 focus:ring-[#C34AFD]/15 dark:border-slate-700 dark:bg-[#112235] dark:text-slate-100 dark:focus:bg-[#0D1C2C]"
           />
           {searchQuery ? (
             <button
               type="button"
               onClick={() => onSearchQueryChange('')}
-              aria-label="Clear search"
+              aria-label={strings.sidebar.clearSearch}
               className="absolute end-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-white hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
             >
               <span aria-hidden="true">×</span>
             </button>
           ) : (
-            <kbd             className="absolute end-2 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400 dark:border-slate-700 dark:bg-[#16293C]">
+            <kbd className="absolute end-2 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400 dark:border-slate-700 dark:bg-[#16293C]">
               /
             </kbd>
           )}
@@ -332,7 +331,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {query && (
           <div className="mb-4 space-y-1" aria-live="polite">
             <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-              Quick results
+              {strings.sidebar.quickResults}
             </p>
             {matchingDayNumber !== null && (
               <button
@@ -344,8 +343,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 className="w-full rounded-lg px-3 py-2 text-start text-xs text-slate-700 hover:bg-purple-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                Day {matchingDayNumber}
-                <span className="ms-2 text-slate-400">Go to routine</span>
+                {strings.sidebar.dayLog(matchingDayNumber)}
+                <span className="ms-2 text-slate-400">{strings.sidebar.goToRoutine}</span>
               </button>
             )}
             {matchingPages.map((item) => (
@@ -369,7 +368,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 className="w-full rounded-lg px-3 py-2 text-start text-xs text-slate-700 hover:bg-purple-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                Step {step.stepId}: {step.title}
+                {strings.sidebar.stepResult(
+                  step.stepId,
+                  language === 'ur'
+                    ? URDU_STEPS_BY_ID[step.stepId]?.title ?? step.title
+                    : step.title
+                )}
               </button>
             ))}
             {matchingLogs.map((day) => (
@@ -382,7 +386,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 className="w-full truncate rounded-lg px-3 py-2 text-start text-xs text-slate-700 hover:bg-purple-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                Day {day.dayNumber} log
+                {strings.sidebar.dayLog(day.dayNumber)}
                 {day.symptomLog?.notes && (
                   <span className="ms-2 text-slate-400">{day.symptomLog.notes}</span>
                 )}
@@ -392,25 +396,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
               matchingPages.length === 0 &&
               matchingSteps.length === 0 &&
               matchingLogs.length === 0 && (
-                <p className="px-3 py-2 text-xs text-slate-400">No matches found.</p>
+                <p className="px-3 py-2 text-xs text-slate-400">{strings.sidebar.noMatches}</p>
               )}
           </div>
         )}
 
-        <nav aria-label="Desktop navigation" className="space-y-1">
-          {renderRouteButton('dashboard', 'Dashboard', LayoutDashboard)}
+        <nav aria-label={strings.sidebar.navigation} className="space-y-1">
+          {renderRouteButton(
+            'dashboard',
+            strings.pageMeta.dashboard.title(cycleInfo.durationDays),
+            LayoutDashboard
+          )}
 
           <div className="pt-3">
             {renderAccordion(
               'routine',
-              'Routine',
+              strings.sidebar.routine,
               ListChecks,
               ROUTINE_ROUTES.map((item) =>
                 renderRouteButton(
                   item.id,
-                  item.id === 'plan'
-                    ? `${cycleInfo.durationDays}-Day Plan`
-                    : item.label,
+                  strings.pageMeta[item.id].title(cycleInfo.durationDays),
                   item.icon,
                   item.id === 'missed' ? missedCount : undefined
                 )
@@ -419,12 +425,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <div className="space-y-1 pt-3">
-            {            OTHER_GROUPS.map((group) =>
+            {OTHER_GROUPS.map((group) =>
               renderAccordion(
                 group.id,
-                group.label,
+                strings.sidebar[group.id],
                 group.icon,
-                renderRouteButton(group.id, group.childLabel, group.icon)
+                renderRouteButton(group.id, strings.sidebar[group.childKey], group.icon)
               )
             )}
           </div>
@@ -437,9 +443,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             LL
           </div>
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">Life Lines User</p>
+            <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+              {strings.sidebar.profileName}
+            </p>
             <p className="mt-0.5 truncate text-[10px] text-slate-500 dark:text-slate-400">
-              Day {cycleInfo.currentDay} of {cycleInfo.durationDays} · Offline Mode
+              {strings.sidebar.profileSubtitle(cycleInfo.currentDay, cycleInfo.durationDays)}
             </p>
           </div>
         </div>

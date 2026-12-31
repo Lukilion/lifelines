@@ -45,6 +45,7 @@ import {
   getEffectiveStepTime,
 } from '../data/routineStore';
 import { AppLanguage, AppTheme, UI_STRINGS, URDU_STEPS_BY_ID } from '../data/i18n';
+import { DESKTOP_STRINGS } from '../data/desktopI18n';
 import { RoomInspectorView } from './RoomInspectorView';
 import { DesktopRoute, Sidebar } from './Sidebar';
 
@@ -193,6 +194,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   onImportData,
 }) => {
   const t = UI_STRINGS[language];
+  const d = DESKTOP_STRINGS[language];
   const isUrdu = language === 'ur';
 
   const [mobileTab, setMobileTab] = useState<MobileTab>('splash');
@@ -409,14 +411,14 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     setBackupMessageIsError(false);
-    setBackupMessage('Backup downloaded.');
+    setBackupMessage(d.backup.exportSuccess);
   };
 
   const handleImportBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    if (!window.confirm('Importing this backup replaces the data currently stored on this device. Continue?')) {
+    if (!window.confirm(d.backup.importConfirmation)) {
       input.value = '';
       return;
     }
@@ -426,15 +428,15 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     try {
       const importedValue: unknown = JSON.parse(await file.text());
       if (!isRoutineDatabaseState(importedValue)) {
-        throw new Error('The selected file is not a valid Life Lines data backup.');
+        throw new Error(d.backup.invalidBackup);
       }
       onImportData(importedValue);
-      setBackupMessage('Backup restored to this device.');
+      setBackupMessage(d.backup.restoreSuccess);
     } catch (error) {
       const reason =
-        error instanceof Error ? error.message : 'The backup could not be read.';
+        error instanceof Error ? error.message : d.backup.unreadable;
       setBackupMessageIsError(true);
-      setBackupMessage(`Import failed: ${reason}`);
+      setBackupMessage(d.backup.importFailed(reason));
     } finally {
       input.value = '';
     }
@@ -495,9 +497,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     >
       {/* Top Bar */}
       <div className="px-5 pt-5 flex items-center justify-between gap-2 relative z-10">
-        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,152,216,0.2)]">
-          <img src="./lifelines-icon.png" alt="" className="w-8 h-8 object-contain" />
-        </div>
+        <img src="./lifelines-icon.png" alt="" className="w-10 h-10 object-contain" />
         {renderUtilityControls()}
       </div>
 
@@ -597,9 +597,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           <div className="w-10 h-10 shrink-0" />
         )}
 
-        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-[0_5px_14px_rgba(0,152,216,0.2)] shrink-0">
-          <img src="./lifelines-icon.png" alt="" className="w-8 h-8 object-contain" />
-        </div>
+        <img src="./lifelines-icon.png" alt="" className="w-10 h-10 object-contain shrink-0" />
 
         {options.showRightUtility ? (
           renderUtilityControls()
@@ -1411,6 +1409,10 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         (day.completedCount > 0 || day.symptomLog !== null)
     ).length;
     const nextStep = activeSteps.find((step) => !currentDayDoneIds.has(step.stepId));
+    const nextStepTitle =
+      nextStep && isUrdu
+        ? URDU_STEPS_BY_ID[nextStep.stepId]?.title ?? nextStep.title
+        : nextStep?.title;
 
     return (
       <div className="space-y-5">
@@ -1418,14 +1420,14 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(220px,0.7fr)] lg:items-center">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
-                Your routine today
+                {d.dashboard.eyebrow}
               </p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-                Day {currentDayNumber} of {plan.durationDays}
+                {d.dashboard.dayOfCycle(currentDayNumber, plan.durationDays)}
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                {formatDateForDay(plan.startDate, currentDayNumber, language)} · {doneCount} of{' '}
-                {activeSteps.length} steps completed
+                {formatDateForDay(plan.startDate, currentDayNumber, language)} ·{' '}
+                {d.dashboard.stepsCompleted(doneCount, activeSteps.length)}
               </p>
               <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-100">
                 <div
@@ -1433,13 +1435,15 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                   style={{ width: `${dailyPercent}%` }}
                 />
               </div>
-              <p className="mt-2 text-xs text-slate-500">{dailyPercent}% of today's routine</p>
+              <p className="mt-2 text-xs text-slate-500">
+                {d.dashboard.percentOfToday(dailyPercent)}
+              </p>
             </div>
             <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-              <p className="text-xs font-semibold text-slate-500">Next step</p>
+              <p className="text-xs font-semibold text-slate-500">{d.dashboard.nextStep}</p>
               {nextStep ? (
                 <>
-                  <p className="mt-2 font-semibold text-slate-900">{nextStep.title}</p>
+                  <p className="mt-2 font-semibold text-slate-900">{nextStepTitle}</p>
                   <p className="mt-1 font-mono text-xs text-slate-500">
                     {formatDisplayTime(
                       getEffectiveStepTime(nextStep, plan),
@@ -1456,7 +1460,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                 onClick={() => handleDesktopNavigate('today')}
                 className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#FBF4FF] px-3 text-xs font-semibold text-[#7223A0] transition hover:bg-[#F6E8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
               >
-                Open today's steps <ArrowRight className="h-3.5 w-3.5" />
+                {d.dashboard.openSteps} <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
@@ -1465,21 +1469,21 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         <div className="grid gap-3 sm:grid-cols-3">
           {[
             {
-              label: 'Cycle progress',
+              label: d.dashboard.cycleProgress,
               value: `${currentDayNumber}/${plan.durationDays}`,
-              detail: `${cyclePercent}% through this cycle`,
+              detail: d.dashboard.cyclePercent(cyclePercent),
               route: 'plan' as const,
             },
             {
-              label: 'Steps today',
+              label: d.dashboard.stepsToday,
               value: `${doneCount}/${activeSteps.length}`,
-              detail: `${dailyPercent}% complete`,
+              detail: d.dashboard.dailyPercent(dailyPercent),
               route: 'today' as const,
             },
             {
-              label: 'Days with activity',
+              label: d.dashboard.daysWithActivity,
               value: String(trackedDayCount),
-              detail: 'Based on saved logs and steps',
+              detail: d.dashboard.basedOnSavedData,
               route: 'logs' as const,
             },
           ].map((stat) => (
@@ -1499,18 +1503,18 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         <section className={`${desktopCardClass} p-5`}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Quick access</h2>
-              <p className="mt-1 text-xs text-slate-500">Pick up where you left off.</p>
+              <h2 className="text-sm font-bold text-slate-900">{d.dashboard.quickAccess}</h2>
+              <p className="mt-1 text-xs text-slate-500">{d.dashboard.quickAccessDescription}</p>
             </div>
             <span className="rounded-full bg-[#FBF4FF] px-2.5 py-1 text-[10px] font-semibold text-[#8B2EB4]">
-              Offline ready
+              {d.dashboard.offlineReady}
             </span>
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
             {([
-              ['plan', `${plan.durationDays}-Day Plan`],
-              ['calendar', 'Calendar schedule'],
-              ['backup', 'Back up local data'],
+              ['plan', d.dashboard.plan(plan.durationDays)],
+              ['calendar', d.dashboard.calendarSchedule],
+              ['backup', d.dashboard.backupLocal],
             ] as const).map(([route, label]) => (
               <button
                 key={route}
@@ -1533,14 +1537,14 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
-            {plan.durationDays}-Day Routine Plan
+            {d.plan.title(plan.durationDays)}
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Select a day to open its routine. Logged completion counts are shown below.
+            {d.plan.description}
           </p>
         </div>
         <p className="text-xs font-medium text-slate-500">
-          Started {formatDateForDay(plan.startDate, 1, language)}
+          {d.plan.started} {formatDateForDay(plan.startDate, 1, language)}
         </p>
       </div>
 
@@ -1558,7 +1562,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                 setSearchQuery('');
                 handleDesktopNavigate('today');
               }}
-              aria-label={`Open day ${dayNumber}, ${summary?.completedCount ?? 0} steps complete`}
+              aria-label={d.plan.openDay(dayNumber, summary?.completedCount ?? 0)}
               aria-current={isSelectedDay ? 'date' : undefined}
               className={`flex min-h-[76px] flex-col items-center justify-center rounded-xl border px-1 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60 ${
                 isSelectedDay
@@ -1574,7 +1578,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
               </span>
               {isCurrentDay && (
                 <span className="mt-1 text-[8px] font-semibold uppercase tracking-wide text-[#9A3ABF]">
-                  Today
+                  {d.plan.today}
                 </span>
               )}
             </button>
@@ -1588,9 +1592,9 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     <section className={`${desktopCardClass} p-5 sm:p-6`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Missed &amp; Overdue</h2>
+          <h2 className="text-lg font-bold text-slate-900">{d.pageMeta.missed.title(plan.durationDays)}</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Incomplete steps whose planned time has passed today.
+            {d.missed.description}
           </p>
         </div>
         <span className="rounded-full bg-[#FCE9FA] px-2.5 py-1 text-xs font-bold tabular-nums text-[#A6289F]">
@@ -1599,9 +1603,9 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       </div>
       {overdueSteps.length === 0 ? (
         <div className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
-          <p className="text-sm font-semibold text-slate-700">Nothing overdue</p>
+          <p className="text-sm font-semibold text-slate-700">{d.missed.nothingOverdue}</p>
           <p className="mt-1 text-xs text-slate-500">
-            This list updates as today's scheduled step times pass.
+            {d.missed.updatesAsTimePasses}
           </p>
         </div>
       ) : (
@@ -1612,9 +1616,11 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
               className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
             >
               <div>
-                <p className="text-sm font-semibold text-slate-800">{step.title}</p>
+                <p className="text-sm font-semibold text-slate-800">
+                  {isUrdu ? URDU_STEPS_BY_ID[step.stepId]?.title ?? step.title : step.title}
+                </p>
                 <p className="mt-1 font-mono text-xs text-slate-500">
-                  Step {step.stepId} · {getEffectiveStepTime(step, plan)}
+                  {d.missed.step(step.stepId, getEffectiveStepTime(step, plan))}
                 </p>
               </div>
               <button
@@ -1622,7 +1628,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                 onClick={() => onToggleCompletion(currentDayNumber, step.stepId, true)}
                 className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/50"
               >
-                Mark complete
+                {d.missed.markComplete}
               </button>
             </div>
           ))}
@@ -1635,10 +1641,9 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     <div className="space-y-4">
       <section className={`${desktopCardClass} flex flex-wrap items-center justify-between gap-4 p-5`}>
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Routine calendar</h2>
+          <h2 className="text-lg font-bold text-slate-900">{d.calendar.title}</h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
-            Your schedule stays on this device. Export an .ics file to add the routine blocks to a
-            calendar app; Google account sync is not connected in this build.
+            {d.calendar.description}
           </p>
         </div>
         <button
@@ -1647,12 +1652,12 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#FBF4FF] px-4 text-xs font-semibold text-[#7223A0] transition hover:bg-[#F6E8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
         >
           <Download className="h-4 w-4" />
-          Export .ics
+          {d.calendar.exportIcs}
         </button>
       </section>
 
       <section className={`${desktopCardClass} p-5`}>
-        <h3 className="text-sm font-bold text-slate-900">Upcoming routine blocks</h3>
+        <h3 className="text-sm font-bold text-slate-900">{d.calendar.upcoming}</h3>
         <div className="mt-3 divide-y divide-slate-100">
           {Array.from(
             { length: Math.min(7, plan.durationDays - currentDayNumber + 1) },
@@ -1672,7 +1677,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                   {formatDateForDay(plan.startDate, dayNumber, language)}
                 </span>
                 <span className="mt-1 block text-[11px] text-slate-500">
-                  Day {dayNumber} · {activeSteps.length} scheduled steps
+                  {d.calendar.daySchedule(dayNumber, activeSteps.length)}
                 </span>
               </span>
               <ArrowRight className="h-4 w-4 text-slate-400" />
@@ -1707,9 +1712,9 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {[
-            { label: 'Step completion rate', value: `${completionRate}%` },
-            { label: 'Steps completed', value: String(eligibleCompletions) },
-            { label: 'Average pain check-in', value: averagePain },
+            { label: d.analytics.completionRate, value: `${completionRate}%` },
+            { label: d.analytics.stepsCompleted, value: String(eligibleCompletions) },
+            { label: d.analytics.averagePain, value: averagePain },
           ].map((item) => (
             <section key={item.label} className={`${desktopCardClass} p-5`}>
               <p className="text-xs font-medium text-slate-500">{item.label}</p>
@@ -1718,10 +1723,10 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           ))}
         </div>
         <section className={`${desktopCardClass} p-5`}>
-          <h2 className="text-sm font-bold text-slate-900">Recent check-ins</h2>
+          <h2 className="text-sm font-bold text-slate-900">{d.analytics.recentCheckIns}</h2>
           {summaries.length === 0 ? (
             <p className="mt-3 rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
-              Analytics will appear as you record routine steps and daily check-ins.
+              {d.analytics.empty}
             </p>
           ) : (
             <div className="mt-3 divide-y divide-slate-100">
@@ -1736,10 +1741,16 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                   className="flex w-full items-center justify-between gap-3 py-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/50"
                 >
                   <span className="text-xs font-medium text-slate-700">
-                    Day {day.dayNumber} · {day.completedCount}/{day.totalStepsCount} steps
+                    {d.analytics.daySteps(
+                      day.dayNumber,
+                      day.completedCount,
+                      day.totalStepsCount
+                    )}
                   </span>
                   <span className="text-xs tabular-nums text-slate-500">
-                    {day.symptomLog ? `Pain ${day.symptomLog.painScore}/10` : 'No pain score'}
+                    {day.symptomLog
+                      ? d.analytics.pain(day.symptomLog.painScore)
+                      : d.analytics.noPainScore}
                   </span>
                 </button>
               ))}
@@ -1755,12 +1766,12 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     return (
       <div className="space-y-4">
         <section className={`${desktopCardClass} p-5`}>
-          <h2 className="text-sm font-bold text-slate-900">Today's reflection</h2>
+          <h2 className="text-sm font-bold text-slate-900">{d.journal.today}</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Notes are saved with the daily pain check-in and stay on this device.
+            {d.journal.description}
           </p>
           <label className="mt-4 block text-xs font-semibold text-slate-600">
-            Pain score: {painDraft}/10
+            {d.journal.painScore(painDraft)}
             <input
               type="range"
               min="1"
@@ -1782,15 +1793,15 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
             onClick={handleSavePain}
             className="mt-3 min-h-10 rounded-xl bg-[#FBF4FF] px-4 text-xs font-semibold text-[#7223A0] transition hover:bg-[#F6E8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
           >
-            Save reflection
+            {d.journal.save}
           </button>
         </section>
 
         <section className={`${desktopCardClass} p-5`}>
-          <h2 className="text-sm font-bold text-slate-900">Saved notes</h2>
+          <h2 className="text-sm font-bold text-slate-900">{d.journal.savedNotes}</h2>
           {journalEntries.length === 0 ? (
             <p className="mt-3 rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
-              No reflections saved yet.
+              {d.journal.empty}
             </p>
           ) : (
             <div className="mt-3 space-y-2">
@@ -1805,7 +1816,8 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                   className="w-full rounded-xl border border-slate-100 p-3 text-start transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/50"
                 >
                   <span className="text-xs font-semibold text-slate-700">
-                    Day {day.dayNumber} · {formatDateForDay(plan.startDate, day.dayNumber, language)}
+                    {d.journal.dayLabel(day.dayNumber)} ·{' '}
+                    {formatDateForDay(plan.startDate, day.dayNumber, language)}
                   </span>
                   <span className="mt-1 block whitespace-pre-wrap text-xs leading-relaxed text-slate-600">
                     {day.symptomLog?.notes}
@@ -1822,10 +1834,9 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   const renderBackupView = () => (
     <div className="space-y-4">
       <section className={`${desktopCardClass} p-5`}>
-        <h2 className="text-lg font-bold text-slate-900">Local backup</h2>
+        <h2 className="text-lg font-bold text-slate-900">{d.backup.title}</h2>
         <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
-          Export or restore your routine, step completions, and check-ins as a JSON file. Data stays
-          local unless you move the backup yourself.
+          {d.backup.description}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button
@@ -1834,7 +1845,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
             className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#FBF4FF] px-4 text-xs font-semibold text-[#7223A0] transition hover:bg-[#F6E8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
           >
             <Download className="h-4 w-4" />
-            Export backup
+            {d.backup.export}
           </button>
           <button
             type="button"
@@ -1842,7 +1853,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
           >
             <FileUp className="h-4 w-4" />
-            Restore backup
+            {d.backup.restore}
           </button>
           <input
             ref={importFileRef}
@@ -1850,7 +1861,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
             accept="application/json,.json"
             onChange={(event) => void handleImportBackup(event)}
             className="sr-only"
-            aria-label="Select Life Lines JSON backup"
+            aria-label={d.backup.fileLabel}
           />
         </div>
         {backupMessage && (
@@ -1865,7 +1876,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         )}
       </section>
       <section className={`${desktopCardClass} p-5`}>
-        <h2 className="mb-4 text-sm font-bold text-slate-900">Local database inspector</h2>
+        <h2 className="mb-4 text-sm font-bold text-slate-900">{d.backup.inspector}</h2>
         <RoomInspectorView dbState={dbState} onResetData={onResetData} />
       </section>
     </div>
@@ -1873,47 +1884,54 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
 
   const renderHelpView = () => (
     <section className={`${desktopCardClass} max-w-3xl p-5 sm:p-6`}>
-      <h2 className="text-lg font-bold text-slate-900">Quick guide</h2>
+      <h2 className="text-lg font-bold text-slate-900">{d.help.title}</h2>
       <dl className="mt-4 divide-y divide-slate-100">
         <div className="py-3">
-          <dt className="text-xs font-semibold text-slate-800">Search</dt>
+          <dt className="text-xs font-semibold text-slate-800">{d.help.search}</dt>
           <dd className="mt-1 text-xs text-slate-500">
-            Press <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono">/</kbd> to focus search. Search step names, saved notes, days, or page names.
+            {d.help.searchDescription}
           </dd>
         </div>
         <div className="py-3">
-          <dt className="text-xs font-semibold text-slate-800">Offline data</dt>
+          <dt className="text-xs font-semibold text-slate-800">{d.help.offlineData}</dt>
           <dd className="mt-1 text-xs text-slate-500">
-            Routine progress is stored locally on this device. Use Backup &amp; Data to export a copy.
+            {d.help.offlineDescription}
           </dd>
         </div>
         <div className="py-3">
-          <dt className="text-xs font-semibold text-slate-800">Calendar</dt>
+          <dt className="text-xs font-semibold text-slate-800">{d.help.calendar}</dt>
           <dd className="mt-1 text-xs text-slate-500">
-            Export an .ics schedule from Calendar Sync to import it into a calendar app.
+            {d.help.calendarDescription}
           </dd>
         </div>
         <div className="py-3">
-          <dt className="text-xs font-semibold text-slate-800">App version</dt>
-          <dd className="mt-1 text-xs text-slate-500">Life Lines 1.0.0 · Desktop</dd>
+          <dt className="text-xs font-semibold text-slate-800">{d.help.version}</dt>
+          <dd className="mt-1 text-xs text-slate-500">{d.help.versionValue}</dd>
         </div>
       </dl>
     </section>
   );
 
+  const getDesktopPageMeta = (route: DesktopRoute) => {
+    const page = d.pageMeta[route];
+    return {
+      title: page.title(plan.durationDays),
+      description: page.description,
+    };
+  };
   const desktopPageMeta: Record<DesktopRoute, { title: string; description: string }> = {
-    dashboard: { title: 'Dashboard', description: "A clear view of today's routine and your cycle." },
-    today: { title: "Today's 9 Steps", description: 'Your time-blocked routine for the selected day.' },
-    plan: { title: `${plan.durationDays}-Day Plan`, description: 'Browse the full cycle roadmap.' },
-    logs: { title: 'Daily Logs', description: 'Review completion history and check-ins.' },
-    alarms: { title: 'Alarms & Reminders', description: 'Review and adjust each routine step time.' },
-    missed: { title: 'Missed & Overdue', description: 'See incomplete steps whose scheduled time passed.' },
-    calendar: { title: 'Calendar Sync', description: 'Review upcoming blocks or export an .ics calendar.' },
-    analytics: { title: 'Analytics', description: 'Progress totals from your locally saved routine.' },
-    journal: { title: 'Journal & Notes', description: 'Write and revisit daily reflections.' },
-    backup: { title: 'Backup & Data', description: 'Export local data or inspect stored records.' },
-    settings: { title: t.settingsTitle, description: 'Preferences for language, theme, reminders, and data.' },
-    help: { title: 'Help', description: 'Shortcuts and information about this offline app.' },
+    dashboard: getDesktopPageMeta('dashboard'),
+    today: getDesktopPageMeta('today'),
+    plan: getDesktopPageMeta('plan'),
+    logs: getDesktopPageMeta('logs'),
+    alarms: getDesktopPageMeta('alarms'),
+    missed: getDesktopPageMeta('missed'),
+    calendar: getDesktopPageMeta('calendar'),
+    analytics: getDesktopPageMeta('analytics'),
+    journal: getDesktopPageMeta('journal'),
+    backup: getDesktopPageMeta('backup'),
+    settings: getDesktopPageMeta('settings'),
+    help: getDesktopPageMeta('help'),
   };
 
   const renderDesktopRoute = () => {
@@ -1928,8 +1946,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         return (
           <div className="space-y-4">
             <section className={`${desktopCardClass} p-4 text-xs leading-relaxed text-slate-600`}>
-              Step times are stored locally. This Windows build does not schedule operating-system
-              background notifications; the reminder preference remains available in Settings.
+              {d.alarms.notice}
             </section>
             <section className={`${desktopCardClass} p-5`}>
               {renderEditTimesContent()}
@@ -2049,6 +2066,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     return (
       <div className="hidden h-screen min-w-[1024px] overflow-hidden bg-[#F7F9FC] lg:flex dark:bg-[#071321]">
         <Sidebar
+          language={language}
           activeRoute={desktopRoute}
           onNavigate={handleDesktopNavigate}
           searchQuery={searchQuery}

@@ -9,9 +9,9 @@ buildscript {
                 allowInsecureProtocol = true
             }
         }
-        if (file("D:/DevCache/local-m2").exists()) {
-            maven { url uri("D:/DevCache/local-m2") }
-        }
+//        if (file("D:/DevCache/local-m2").exists()) {
+//          maven { url uri("D:/DevCache/local-m2") }
+//        }
         google()
         mavenCentral()
     }
@@ -33,9 +33,9 @@ allprojects {
                 allowInsecureProtocol = true
             }
         }
-        if (file("D:/DevCache/local-m2").exists()) {
-            maven { url uri("D:/DevCache/local-m2") }
-        }
+//        if (file("D:/DevCache/local-m2").exists()) {
+//            maven { url uri("D:/DevCache/local-m2") }
+//        }
         google()
         mavenCentral()
     }
