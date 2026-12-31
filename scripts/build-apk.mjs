@@ -479,8 +479,12 @@ function findBuiltApk(variant) {
 }
 
 async function main() {
-  const npmCmd = isWindows ? 'npm.cmd' : 'npm';
-  const npxCmd = isWindows ? 'npx.cmd' : 'npx';
+  const npmExecPath =
+    process.env.npm_execpath && fs.existsSync(process.env.npm_execpath)
+      ? process.env.npm_execpath
+      : null;
+  const npmCmd = npmExecPath ? process.execPath : isWindows ? 'npm.cmd' : 'npm';
+  const npmArgs = (args) => (npmExecPath ? [npmExecPath, ...args] : args);
   const gradlewCmd = isWindows ? path.join(androidDir, 'gradlew.bat') : './gradlew';
 
   const buildEnv = { ...process.env };
@@ -496,13 +500,20 @@ async function main() {
   }
 
   console.log('[Life Lines] Building web bundle...');
-  runSyncChecked(npmCmd, ['run', 'build'], rootDir, buildEnv);
+  runSyncChecked(npmCmd, npmArgs(['run', 'build']), rootDir, buildEnv);
 
   console.log('[Life Lines] Syncing Capacitor Android assets...');
-  runSyncChecked(npxCmd, ['cap', 'sync', 'android'], rootDir, buildEnv);
+  runSyncChecked(npmCmd, npmArgs(['exec', '--', 'cap', 'sync', 'android']), rootDir, buildEnv);
 
   ensureLocalProperties(androidSdk);
   patchCapacitorAndroidGradle();
+
+  if (!isWindows) {
+    const gradlewPath = path.join(androidDir, 'gradlew');
+    if (fs.existsSync(gradlewPath)) {
+      fs.chmodSync(gradlewPath, 0o755);
+    }
+  }
 
   const gradleTask = variantArg === 'debug' ? 'assembleDebug' : 'assembleRelease';
   const gradleArgs = [gradleTask, '--no-daemon'];
