@@ -3,8 +3,13 @@ const path = require('node:path');
 
 function createWindow() {
   const window = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    title: 'Life Lines',
+    width: 1240,
+    height: 840,
+    minWidth: 390,
+    minHeight: 700,
+    autoHideMenuBar: true,
+    backgroundColor: '#9EC2D6',
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

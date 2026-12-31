@@ -6,57 +6,21 @@
     <meta name="theme-color" content="#0082C8" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>Life Lines — Offline Daily Routine &amp; Care Tracker</title>
-    <meta name="description" content="Life Lines — offline-first 45/50-day 9-step daily routine tracker with neomorphic mobile UI, Capacitor Android/iOS support, and native Kotlin MVVM source." />
-    <meta property="og:title" content="Life Lines — Offline Daily Routine &amp; Care Tracker" />
-    <meta property="og:description" content="Life Lines — offline-first 45/50-day 9-step daily routine tracker with neomorphic mobile UI, Capacitor Android/iOS support, and native Kotlin MVVM source." />
+    <title>Life Lines — Daily Routine &amp; Care Tracker</title>
+    <meta name="description" content="Life Lines — offline-first 45/50-day 9-step daily routine and symptom tracker in English and Urdu." />
+    <meta property="og:title" content="Life Lines — Daily Routine &amp; Care Tracker" />
+    <meta property="og:description" content="Life Lines — offline-first 45/50-day 9-step daily routine and symptom tracker in English and Urdu." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body class="bg-white text-slate-900 antialiased selection:bg-cyan-100 selection:text-sky-950">
+  <body class="bg-[#9EC2D6] dark:bg-[#05101D] text-[#0D3559] dark:text-[#F0F7FF] antialiased selection:bg-cyan-200 selection:text-[#0D3559]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-{
-  "name": "lifelines",
-  "version": "1.0.0",
-  "private": true,
-  "scripts": {
-    "desktop:build": "npm run build && electron-builder --win nsis"
-  },
-  "build": {
-    "appId": "com.lifelines.app",
-    "productName": "Life Lines",
-    "directories": {
-      "output": "release-exe"
-    },
-    "files": [
-      "dist/**/*",
-      "electron/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": "nsis"
-    }
-  },
-  "devDependencies": {
-    "@electron-forge/cli": "^6.0.0-beta.54",
-    "@electron-forge/maker-deb": "^6.0.0-beta.54",
-    "@electron-forge/maker-rpm": "^6.0.0-beta.54",
-    "electron": "^25.3.0",
-    "electron-builder": "^24.6.0",
-    "electron-reload": "^1.13.0",
-    "typescript": "^5.0.0"
-  },
-  "dependencies": {
-    "capacitor": "^3.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0",
-    "react-scripts": "5.0.0"
-  }
-}
-
