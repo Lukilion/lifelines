@@ -1,11 +1,11 @@
 # Life Lines — Offline Routine Planner (React + Capacitor + Kotlin Android)
 
-Offline-first 45/50-day 9-step routine tracker with a pearlescent clinical neomorphic mobile UI, browser preview studio, and full Capacitor configuration ready for Android/iOS packaging in VS Code.
+Offline-first 45/50-day 9-step routine tracker with a responsive desktop sidebar for browser/Electron, a neomorphic mobile UI, and Capacitor configuration for Android/iOS packaging in VS Code.
 
 ## Automatic Capacitor Native Mode
-- On **desktop web**, the app opens the **Life Lines** Studio (live 3-screen neomorphic preview, Today tracker, Plan & Steps editor, Day History, Room Inspector, and downloadable native Kotlin Android source).
+- On **desktop web or Electron**, the app opens the **Life Lines** workspace with a searchable accordion sidebar, dashboard, routine plan, daily logs, reminders, calendar export, analytics, journal, local backup, Room Inspector, Settings, and Help. Routine data remains stored locally for offline use.
 - Inside **Capacitor (Android / iOS)**, the app automatically detects `Capacitor.isNativePlatform()` and launches directly into the full-screen **Life Lines** neomorphic mobile app shell (Splash, 9-Step Checklist, Cycle & Pain Check-In Accordions, Day History, and Settings) with safe-area insets.
-- You can also preview the full-screen mobile app directly in your browser by appending `?app=mobile` to the dev URL (or clicking **Mobile App Mode** in the studio sidebar).
+- The desktop workspace is intended for window widths of at least 1024px; narrower browser windows use the mobile shell. You can preview the full-screen mobile app directly by appending `?app=mobile` to the dev URL.
 
 ## Local Development in VS Code
 
@@ -63,5 +63,6 @@ npm run cap:sync
 ## Project Structure
 - `capacitor.config.ts` — Capacitor configuration (`appId: com.lifelines.app`, `appName: Life Lines`, `webDir: dist`)
 - `src/components/MobileAppShell.tsx` — Full-screen neomorphic mobile shell used automatically on Capacitor devices
-- `src/components/NeomorphicPreviewView.tsx` — Interactive 3-screen neomorphic showcase for desktop
+- `src/components/Sidebar.tsx` — Searchable desktop navigation and accordion sidebar
+- `src/components/LifeLinesApp.tsx` — Desktop workspace shell and route views
 - `src/data/` — Offline routine state (`localStorage`) + complete 12-stage Kotlin Android MVVM source archive

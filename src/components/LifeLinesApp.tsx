@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowRight,
   BarChart3,
   Bell,
   Calendar,
@@ -12,6 +13,7 @@ import {
   Clock,
   Download,
   Droplets,
+  FileUp,
   Flame,
   HeartPulse,
   Languages,
@@ -32,17 +34,25 @@ import {
 import {
   DayHistorySummary,
   PlanConfig,
+  RoutineDatabaseState,
   StepCompletion,
   StepItem,
   SymptomLog,
 } from '../types/routine';
-import { generateCalendarIcs, getEffectiveStepTime } from '../data/routineStore';
+import {
+  calculateCurrentDayNumber,
+  generateCalendarIcs,
+  getEffectiveStepTime,
+} from '../data/routineStore';
 import { AppLanguage, AppTheme, UI_STRINGS, URDU_STEPS_BY_ID } from '../data/i18n';
+import { RoomInspectorView } from './RoomInspectorView';
+import { DesktopRoute, Sidebar } from './Sidebar';
 
 interface LifeLinesAppProps {
   isNativeMobile: boolean;
   language: AppLanguage;
   theme: AppTheme;
+  dbState: RoutineDatabaseState;
   plan: PlanConfig;
   selectedDay: number;
   steps: StepItem[];
@@ -60,11 +70,72 @@ interface LifeLinesAppProps {
   }) => void;
   onUpdatePlan: (plan: PlanConfig) => void;
   onResetData: () => void;
+  onImportData: (state: RoutineDatabaseState) => void;
 }
 
 type MobileTab = 'splash' | 'steps' | 'care' | 'history' | 'times' | 'settings';
 type CareSubView = 'care' | 'history' | 'times' | 'settings';
 type StepFilter = 'all' | 'pending' | 'done';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isRoutineDatabaseState(value: unknown): value is RoutineDatabaseState {
+  if (!isRecord(value)) return false;
+  const { planConfigs, steps, completions, symptoms } = value;
+  if (
+    !Array.isArray(planConfigs) ||
+    planConfigs.length === 0 ||
+    !Array.isArray(steps) ||
+    !Array.isArray(completions) ||
+    !Array.isArray(symptoms)
+  ) {
+    return false;
+  }
+
+  const validPlan = planConfigs.every(
+    (plan) =>
+      isRecord(plan) &&
+      Number.isInteger(plan.id) &&
+      typeof plan.startDate === 'string' &&
+      (plan.durationDays === 45 || plan.durationDays === 50) &&
+      typeof plan.isActive === 'boolean' &&
+      (plan.stepTimeOverrides === null || isRecord(plan.stepTimeOverrides))
+  );
+  const validSteps = steps.every(
+    (step) =>
+      isRecord(step) &&
+      Number.isInteger(step.stepId) &&
+      typeof step.title === 'string' &&
+      typeof step.time === 'string' &&
+      Array.isArray(step.ingredientsEnglish) &&
+      step.ingredientsEnglish.every((item) => typeof item === 'string') &&
+      Array.isArray(step.ingredientsLocal) &&
+      step.ingredientsLocal.every((item) => typeof item === 'string') &&
+      (step.prepNote === null || typeof step.prepNote === 'string') &&
+      typeof step.isActive === 'boolean'
+  );
+  const validCompletions = completions.every(
+    (completion) =>
+      isRecord(completion) &&
+      Number.isInteger(completion.dayNumber) &&
+      Number.isInteger(completion.stepId) &&
+      typeof completion.completed === 'boolean' &&
+      typeof completion.completedAt === 'string'
+  );
+  const validSymptoms = symptoms.every(
+    (symptom) =>
+      isRecord(symptom) &&
+      Number.isInteger(symptom.id) &&
+      Number.isInteger(symptom.dayNumber) &&
+      typeof symptom.painScore === 'number' &&
+      (symptom.notes === null || typeof symptom.notes === 'string') &&
+      typeof symptom.recordedAt === 'string'
+  );
+
+  return validPlan && validSteps && validCompletions && validSymptoms;
+}
 
 function formatDateForDay(startDate: string, dayNumber: number, language: AppLanguage): string {
   const [y, m, d] = startDate.split('-').map(Number);
@@ -105,6 +176,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   isNativeMobile,
   language,
   theme,
+  dbState,
   plan,
   selectedDay,
   steps,
@@ -118,12 +190,13 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   onSaveSymptom,
   onUpdatePlan,
   onResetData,
+  onImportData,
 }) => {
   const t = UI_STRINGS[language];
   const isUrdu = language === 'ur';
 
   const [mobileTab, setMobileTab] = useState<MobileTab>('splash');
-  const [desktopRightView, setDesktopRightView] = useState<CareSubView>('care');
+  const [desktopRoute, setDesktopRoute] = useState<DesktopRoute>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [stepFilter, setStepFilter] = useState<StepFilter>('all');
   const [expandedStepId, setExpandedStepId] = useState<number | null>(null);
@@ -133,9 +206,18 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   const [remindersEnabled, setRemindersEnabled] = useState<boolean>(true);
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [showResetModal, setShowResetModal] = useState<boolean>(false);
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [backupMessageIsError, setBackupMessageIsError] = useState(false);
+  const [now, setNow] = useState(() => new Date());
 
   const toastTimerRef = useRef<number | null>(null);
   const stepsListRef = useRef<HTMLDivElement | null>(null);
+  const importFileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const timerId = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timerId);
+  }, []);
 
   useEffect(() => {
     setPainDraft(symptomLog?.painScore ?? 3);
@@ -201,6 +283,38 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     () => steps.find((s) => dayCompletions.get(s.stepId) !== true) ?? null,
     [steps, dayCompletions]
   );
+
+  const currentDayNumber = calculateCurrentDayNumber(plan);
+  const activeSteps = useMemo(() => steps.filter((step) => step.isActive), [steps]);
+  const summariesByDay = useMemo(
+    () => new Map(summaries.map((day) => [day.dayNumber, day])),
+    [summaries]
+  );
+  const currentDayDoneIds = useMemo(
+    () =>
+      new Set(
+        completions
+          .filter(
+            (completion) =>
+              completion.dayNumber === currentDayNumber && completion.completed
+          )
+          .map((completion) => completion.stepId)
+      ),
+    [completions, currentDayNumber]
+  );
+  const overdueSteps = useMemo(() => {
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    return steps.filter((step) => {
+      if (!step.isActive || currentDayDoneIds.has(step.stepId)) return false;
+      const [hours, minutes] = getEffectiveStepTime(step, plan).split(':').map(Number);
+      return Number.isFinite(hours) && Number.isFinite(minutes) && hours * 60 + minutes < nowMinutes;
+    });
+  }, [currentDayDoneIds, now, plan, steps]);
+
+  const handleDesktopNavigate = (route: DesktopRoute) => {
+    setDesktopRoute(route);
+    if (route !== 'today' && route !== 'logs') setSearchQuery('');
+  };
 
   const getStepLocalized = (step: StepItem) => {
     if (isUrdu && URDU_STEPS_BY_ID[step.stepId]) {
@@ -282,6 +396,50 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     triggerToast(t.toastExportedCalendar);
   };
 
+  const handleExportBackup = () => {
+    const blob = new Blob([JSON.stringify(dbState, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `LifeLines-backup-${now.toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setBackupMessageIsError(false);
+    setBackupMessage('Backup downloaded.');
+  };
+
+  const handleImportBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!window.confirm('Importing this backup replaces the data currently stored on this device. Continue?')) {
+      input.value = '';
+      return;
+    }
+
+    setBackupMessage(null);
+    setBackupMessageIsError(false);
+    try {
+      const importedValue: unknown = JSON.parse(await file.text());
+      if (!isRoutineDatabaseState(importedValue)) {
+        throw new Error('The selected file is not a valid Life Lines data backup.');
+      }
+      onImportData(importedValue);
+      setBackupMessage('Backup restored to this device.');
+    } catch (error) {
+      const reason =
+        error instanceof Error ? error.message : 'The backup could not be read.';
+      setBackupMessageIsError(true);
+      setBackupMessage(`Import failed: ${reason}`);
+    } finally {
+      input.value = '';
+    }
+  };
+
   const handleConfirmReset = () => {
     onResetData();
     setShowResetModal(false);
@@ -291,8 +449,6 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   // Shared Neomorphic Surface Utility Classes (Light + Dark paired)
   const phoneShellClass =
     'bg-gradient-to-b from-[#FAFBFD] via-[#EEF2F7] to-[#E3E9F2] dark:from-[#10253B] dark:via-[#0C1D30] dark:to-[#081524] text-[#0D3559] dark:text-[#F0F7FF]';
-  const desktopCardShadow =
-    'shadow-[16px_22px_38px_rgba(44,77,102,0.28),-6px_-6px_18px_rgba(255,255,255,0.45)] dark:shadow-[18px_24px_44px_rgba(0,0,0,0.65),-4px_-4px_16px_rgba(48,125,185,0.12)]';
   const raisedButtonClass =
     'bg-[#EEF2F7] dark:bg-[#132C46] text-[#0D3559] dark:text-[#E8F4FF] shadow-[4px_4px_10px_#CBD6E4,-4px_-4px_10px_#FFFFFF] dark:shadow-[4px_4px_10px_rgba(2,9,17,0.75),-3px_-3px_8px_rgba(52,118,175,0.18)] active:scale-95 transition-all';
   const recessedWellClass =
@@ -333,28 +489,16 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   // =========================================================================
   // PANEL 1: SPLASH / WELCOME & PLAN LAUNCHER (Sample Image Phone 1)
   // =========================================================================
-  const renderSplashPanel = (mode: 'mobile' | 'desktop') => (
+  const renderSplashPanel = () => (
     <div
-      className={`flex flex-col justify-between relative overflow-hidden ${phoneShellClass} ${
-        mode === 'mobile'
-          ? 'min-h-screen w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
-          : `w-full rounded-[34px] min-h-[710px] ${desktopCardShadow}`
-      }`}
+      className={`flex min-h-screen w-full flex-col justify-between relative overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] ${phoneShellClass}`}
     >
       {/* Top Bar */}
       <div className="px-5 pt-5 flex items-center justify-between gap-2 relative z-10">
-        {mode === 'mobile' ? (
-          <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,152,216,0.2)]">
-            <img src="./lifelines-icon.png" alt="" className="w-8 h-8 object-contain" />
-          </div>
-        ) : (
-          <div className="w-full flex justify-center">
-            <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,152,216,0.2)]">
-              <img src="./lifelines-icon.png" alt="" className="w-8 h-8 object-contain" />
-            </div>
-          </div>
-        )}
-        {mode === 'mobile' && renderUtilityControls()}
+        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,152,216,0.2)]">
+          <img src="./lifelines-icon.png" alt="" className="w-8 h-8 object-contain" />
+        </div>
+        {renderUtilityControls()}
       </div>
 
       {/* Brand logo */}
@@ -406,16 +550,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       <div className="relative pt-9 pb-7 px-6 bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] rounded-t-[44px] shadow-[0_-10px_28px_rgba(0,130,200,0.25)]">
         <button
           type="button"
-          onClick={() => {
-            if (mode === 'mobile') {
-              navigateMobileTab('steps');
-            } else if (nextPendingStep) {
-              setExpandedStepId(nextPendingStep.stepId);
-              stepsListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            } else {
-              setDesktopRightView('history');
-            }
-          }}
+          onClick={() => navigateMobileTab('steps')}
           className={`w-full min-h-[48px] py-3.5 px-5 rounded-full bg-gradient-to-b from-[#FFFFFF] via-[#F4F7FB] to-[#DCE5F0] text-[#0D3559] font-extrabold shadow-[0_10px_24px_rgba(6,74,116,0.28),inset_0_2px_2px_#FFFFFF] active:scale-[0.98] transition-transform ${
             isUrdu ? 'text-base leading-[1.8]' : 'text-sm tracking-[0.08em]'
           }`}
@@ -443,7 +578,6 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   // SHARED CURVED CYAN ARCH HEADER (Sample Image Phones 2 & 3)
   // =========================================================================
   const renderArchedHeader = (options: {
-    mode: 'mobile' | 'desktop';
     onBack?: () => void;
     onMenu?: () => void;
     showRightUtility?: boolean;
@@ -970,8 +1104,24 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   // =========================================================================
   // SUB-VIEW: DAY HISTORY
   // =========================================================================
-  const renderHistoryContent = (onPickDay: (dayNumber: number) => void, onBack?: () => void) => (
-    <div className="space-y-3.5">
+  const renderHistoryContent = (
+    onPickDay: (dayNumber: number) => void,
+    onBack?: () => void,
+    filterQuery = ''
+  ) => {
+    const normalizedQuery = filterQuery.trim().toLocaleLowerCase();
+    const visibleSummaries = summaries.filter((day) => {
+      if (!normalizedQuery) return true;
+      return [
+        `day ${day.dayNumber}`,
+        formatDateForDay(plan.startDate, day.dayNumber, language),
+        day.symptomLog?.notes ?? '',
+        day.symptomLog ? String(day.symptomLog.painScore) : '',
+      ].some((value) => value.toLocaleLowerCase().includes(normalizedQuery));
+    });
+
+    return (
+      <div className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className={`font-extrabold text-[#0D3559] dark:text-[#F0F7FF] ${isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'}`}>
@@ -990,13 +1140,15 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         )}
       </div>
 
-      {summaries.length === 0 ? (
+      {visibleSummaries.length === 0 ? (
         <div className={`p-6 rounded-[22px] text-center text-xs text-[#5B7088] dark:text-[#93B4D2] ${recessedWellClass}`}>
-          {t.historyEmpty}
+          {normalizedQuery && summaries.length > 0
+            ? `No logs match "${filterQuery}".`
+            : t.historyEmpty}
         </div>
       ) : (
         <div className="space-y-2.5">
-          {summaries.slice(0, 30).map((day) => (
+          {visibleSummaries.slice(0, 30).map((day) => (
             <button
               key={day.dayNumber}
               type="button"
@@ -1025,8 +1177,9 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           ))}
         </div>
       )}
-    </div>
-  );
+      </div>
+    );
+  };
 
   // =========================================================================
   // SUB-VIEW: CUSTOMIZE STEP TIMES
@@ -1244,6 +1397,565 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     </div>
   );
 
+  const desktopCardClass =
+    'rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]';
+
+  const renderDashboardView = () => {
+    const doneCount = currentDayDoneIds.size;
+    const dailyPercent =
+      activeSteps.length > 0 ? Math.round((doneCount / activeSteps.length) * 100) : 0;
+    const cyclePercent = Math.round((currentDayNumber / plan.durationDays) * 100);
+    const trackedDayCount = summaries.filter(
+      (day) =>
+        day.dayNumber <= currentDayNumber &&
+        (day.completedCount > 0 || day.symptomLog !== null)
+    ).length;
+    const nextStep = activeSteps.find((step) => !currentDayDoneIds.has(step.stepId));
+
+    return (
+      <div className="space-y-5">
+        <section className={`${desktopCardClass} overflow-hidden`}>
+          <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(220px,0.7fr)] lg:items-center">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
+                Your routine today
+              </p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+                Day {currentDayNumber} of {plan.durationDays}
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {formatDateForDay(plan.startDate, currentDayNumber, language)} · {doneCount} of{' '}
+                {activeSteps.length} steps completed
+              </p>
+              <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#C34AFD] via-[#D860FD] to-[#FF82F3] transition-[width]"
+                  style={{ width: `${dailyPercent}%` }}
+                />
+              </div>
+              <p className="mt-2 text-xs text-slate-500">{dailyPercent}% of today's routine</p>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+              <p className="text-xs font-semibold text-slate-500">Next step</p>
+              {nextStep ? (
+                <>
+                  <p className="mt-2 font-semibold text-slate-900">{nextStep.title}</p>
+                  <p className="mt-1 font-mono text-xs text-slate-500">
+                    {formatDisplayTime(
+                      getEffectiveStepTime(nextStep, plan),
+                      t.amLabel,
+                      t.pmLabel
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-2 font-semibold text-slate-900">{t.allStepsDoneTitle}</p>
+              )}
+              <button
+                type="button"
+                onClick={() => handleDesktopNavigate('today')}
+                className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#FBF4FF] px-3 text-xs font-semibold text-[#7223A0] transition hover:bg-[#F6E8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
+              >
+                Open today's steps <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            {
+              label: 'Cycle progress',
+              value: `${currentDayNumber}/${plan.durationDays}`,
+              detail: `${cyclePercent}% through this cycle`,
+              route: 'plan' as const,
+            },
+            {
+              label: 'Steps today',
+              value: `${doneCount}/${activeSteps.length}`,
+              detail: `${dailyPercent}% complete`,
+              route: 'today' as const,
+            },
+            {
+              label: 'Days with activity',
+              value: String(trackedDayCount),
+              detail: 'Based on saved logs and steps',
+              route: 'logs' as const,
+            },
+          ].map((stat) => (
+            <button
+              key={stat.label}
+              type="button"
+              onClick={() => handleDesktopNavigate(stat.route)}
+              className={`${desktopCardClass} min-h-28 p-4 text-start transition hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/50`}
+            >
+              <p className="text-xs font-medium text-slate-500">{stat.label}</p>
+              <p className="mt-2 text-xl font-bold tabular-nums text-slate-900">{stat.value}</p>
+              <p className="mt-1 text-[11px] text-slate-400">{stat.detail}</p>
+            </button>
+          ))}
+        </div>
+
+        <section className={`${desktopCardClass} p-5`}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Quick access</h2>
+              <p className="mt-1 text-xs text-slate-500">Pick up where you left off.</p>
+            </div>
+            <span className="rounded-full bg-[#FBF4FF] px-2.5 py-1 text-[10px] font-semibold text-[#8B2EB4]">
+              Offline ready
+            </span>
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-3">
+            {([
+              ['plan', `${plan.durationDays}-Day Plan`],
+              ['calendar', 'Calendar schedule'],
+              ['backup', 'Back up local data'],
+            ] as const).map(([route, label]) => (
+              <button
+                key={route}
+                type="button"
+                onClick={() => handleDesktopNavigate(route)}
+                className="flex min-h-10 items-center justify-between rounded-xl border border-slate-100 px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/50"
+              >
+                {label}
+                <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  };
+
+  const renderPlanView = () => (
+    <section className={`${desktopCardClass} p-5 sm:p-6`}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">
+            {plan.durationDays}-Day Routine Plan
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Select a day to open its routine. Logged completion counts are shown below.
+          </p>
+        </div>
+        <p className="text-xs font-medium text-slate-500">
+          Started {formatDateForDay(plan.startDate, 1, language)}
+        </p>
+      </div>
+
+      <div className="mt-5 grid grid-cols-5 gap-2 sm:grid-cols-7 lg:grid-cols-8 xl:grid-cols-10">
+        {Array.from({ length: plan.durationDays }, (_, index) => index + 1).map((dayNumber) => {
+          const summary = summariesByDay.get(dayNumber);
+          const isCurrentDay = dayNumber === currentDayNumber;
+          const isSelectedDay = dayNumber === selectedDay;
+          return (
+            <button
+              key={dayNumber}
+              type="button"
+              onClick={() => {
+                onSelectDay(dayNumber);
+                setSearchQuery('');
+                handleDesktopNavigate('today');
+              }}
+              aria-label={`Open day ${dayNumber}, ${summary?.completedCount ?? 0} steps complete`}
+              aria-current={isSelectedDay ? 'date' : undefined}
+              className={`flex min-h-[76px] flex-col items-center justify-center rounded-xl border px-1 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60 ${
+                isSelectedDay
+                  ? 'border-[#C34AFD]/40 bg-[#FBF4FF] text-[#7223A0]'
+                  : isCurrentDay
+                    ? 'border-slate-300 bg-slate-50 text-slate-900'
+                    : 'border-slate-100 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              <span className="text-xs font-bold tabular-nums">{dayNumber}</span>
+              <span className="mt-1 text-[9px] tabular-nums text-slate-400">
+                {summary?.completedCount ?? 0}/{activeSteps.length}
+              </span>
+              {isCurrentDay && (
+                <span className="mt-1 text-[8px] font-semibold uppercase tracking-wide text-[#9A3ABF]">
+                  Today
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  const renderMissedView = () => (
+    <section className={`${desktopCardClass} p-5 sm:p-6`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">Missed &amp; Overdue</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Incomplete steps whose planned time has passed today.
+          </p>
+        </div>
+        <span className="rounded-full bg-[#FCE9FA] px-2.5 py-1 text-xs font-bold tabular-nums text-[#A6289F]">
+          {overdueSteps.length}
+        </span>
+      </div>
+      {overdueSteps.length === 0 ? (
+        <div className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
+          <p className="text-sm font-semibold text-slate-700">Nothing overdue</p>
+          <p className="mt-1 text-xs text-slate-500">
+            This list updates as today's scheduled step times pass.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-5 divide-y divide-slate-100">
+          {overdueSteps.map((step) => (
+            <div
+              key={step.stepId}
+              className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+            >
+              <div>
+                <p className="text-sm font-semibold text-slate-800">{step.title}</p>
+                <p className="mt-1 font-mono text-xs text-slate-500">
+                  Step {step.stepId} · {getEffectiveStepTime(step, plan)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onToggleCompletion(currentDayNumber, step.stepId, true)}
+                className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/50"
+              >
+                Mark complete
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+
+  const renderCalendarView = () => (
+    <div className="space-y-4">
+      <section className={`${desktopCardClass} flex flex-wrap items-center justify-between gap-4 p-5`}>
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">Routine calendar</h2>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+            Your schedule stays on this device. Export an .ics file to add the routine blocks to a
+            calendar app; Google account sync is not connected in this build.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleExportCalendar}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#FBF4FF] px-4 text-xs font-semibold text-[#7223A0] transition hover:bg-[#F6E8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
+        >
+          <Download className="h-4 w-4" />
+          Export .ics
+        </button>
+      </section>
+
+      <section className={`${desktopCardClass} p-5`}>
+        <h3 className="text-sm font-bold text-slate-900">Upcoming routine blocks</h3>
+        <div className="mt-3 divide-y divide-slate-100">
+          {Array.from(
+            { length: Math.min(7, plan.durationDays - currentDayNumber + 1) },
+            (_, index) => currentDayNumber + index
+          ).map((dayNumber) => (
+            <button
+              key={dayNumber}
+              type="button"
+              onClick={() => {
+                onSelectDay(dayNumber);
+                handleDesktopNavigate('today');
+              }}
+              className="flex w-full items-center justify-between gap-3 py-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/50"
+            >
+              <span>
+                <span className="block text-xs font-semibold text-slate-800">
+                  {formatDateForDay(plan.startDate, dayNumber, language)}
+                </span>
+                <span className="mt-1 block text-[11px] text-slate-500">
+                  Day {dayNumber} · {activeSteps.length} scheduled steps
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-slate-400" />
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+
+  const renderAnalyticsView = () => {
+    const eligibleCompletions = completions.filter(
+      (completion) =>
+        completion.completed &&
+        completion.dayNumber <= currentDayNumber &&
+        activeSteps.some((step) => step.stepId === completion.stepId)
+    ).length;
+    const expectedCompletions = currentDayNumber * activeSteps.length;
+    const completionRate =
+      expectedCompletions > 0
+        ? Math.min(100, Math.round((eligibleCompletions / expectedCompletions) * 100))
+        : 0;
+    const painEntries = summaries
+      .map((day) => day.symptomLog?.painScore)
+      .filter((score): score is number => score !== undefined && score !== null);
+    const averagePain =
+      painEntries.length > 0
+        ? (painEntries.reduce((total, score) => total + score, 0) / painEntries.length).toFixed(1)
+        : '—';
+
+    return (
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            { label: 'Step completion rate', value: `${completionRate}%` },
+            { label: 'Steps completed', value: String(eligibleCompletions) },
+            { label: 'Average pain check-in', value: averagePain },
+          ].map((item) => (
+            <section key={item.label} className={`${desktopCardClass} p-5`}>
+              <p className="text-xs font-medium text-slate-500">{item.label}</p>
+              <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{item.value}</p>
+            </section>
+          ))}
+        </div>
+        <section className={`${desktopCardClass} p-5`}>
+          <h2 className="text-sm font-bold text-slate-900">Recent check-ins</h2>
+          {summaries.length === 0 ? (
+            <p className="mt-3 rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+              Analytics will appear as you record routine steps and daily check-ins.
+            </p>
+          ) : (
+            <div className="mt-3 divide-y divide-slate-100">
+              {summaries.slice(0, 7).map((day) => (
+                <button
+                  key={day.dayNumber}
+                  type="button"
+                  onClick={() => {
+                    onSelectDay(day.dayNumber);
+                    handleDesktopNavigate('logs');
+                  }}
+                  className="flex w-full items-center justify-between gap-3 py-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/50"
+                >
+                  <span className="text-xs font-medium text-slate-700">
+                    Day {day.dayNumber} · {day.completedCount}/{day.totalStepsCount} steps
+                  </span>
+                  <span className="text-xs tabular-nums text-slate-500">
+                    {day.symptomLog ? `Pain ${day.symptomLog.painScore}/10` : 'No pain score'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  };
+
+  const renderJournalView = () => {
+    const journalEntries = summaries.filter((day) => day.symptomLog?.notes?.trim());
+    return (
+      <div className="space-y-4">
+        <section className={`${desktopCardClass} p-5`}>
+          <h2 className="text-sm font-bold text-slate-900">Today's reflection</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Notes are saved with the daily pain check-in and stay on this device.
+          </p>
+          <label className="mt-4 block text-xs font-semibold text-slate-600">
+            Pain score: {painDraft}/10
+            <input
+              type="range"
+              min="1"
+              max="10"
+              value={painDraft}
+              onChange={(event) => setPainDraft(Number(event.target.value))}
+              className="mt-2 block w-full accent-[#C34AFD]"
+            />
+          </label>
+          <textarea
+            rows={4}
+            value={notesDraft}
+            onChange={(event) => setNotesDraft(event.target.value)}
+            placeholder={t.notesPlaceholder}
+            className="mt-4 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#C34AFD]/60 focus:bg-white focus:ring-2 focus:ring-[#C34AFD]/15"
+          />
+          <button
+            type="button"
+            onClick={handleSavePain}
+            className="mt-3 min-h-10 rounded-xl bg-[#FBF4FF] px-4 text-xs font-semibold text-[#7223A0] transition hover:bg-[#F6E8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
+          >
+            Save reflection
+          </button>
+        </section>
+
+        <section className={`${desktopCardClass} p-5`}>
+          <h2 className="text-sm font-bold text-slate-900">Saved notes</h2>
+          {journalEntries.length === 0 ? (
+            <p className="mt-3 rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+              No reflections saved yet.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {journalEntries.map((day) => (
+                <button
+                  key={day.dayNumber}
+                  type="button"
+                  onClick={() => {
+                    onSelectDay(day.dayNumber);
+                    handleDesktopNavigate('journal');
+                  }}
+                  className="w-full rounded-xl border border-slate-100 p-3 text-start transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/50"
+                >
+                  <span className="text-xs font-semibold text-slate-700">
+                    Day {day.dayNumber} · {formatDateForDay(plan.startDate, day.dayNumber, language)}
+                  </span>
+                  <span className="mt-1 block whitespace-pre-wrap text-xs leading-relaxed text-slate-600">
+                    {day.symptomLog?.notes}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  };
+
+  const renderBackupView = () => (
+    <div className="space-y-4">
+      <section className={`${desktopCardClass} p-5`}>
+        <h2 className="text-lg font-bold text-slate-900">Local backup</h2>
+        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+          Export or restore your routine, step completions, and check-ins as a JSON file. Data stays
+          local unless you move the backup yourself.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleExportBackup}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#FBF4FF] px-4 text-xs font-semibold text-[#7223A0] transition hover:bg-[#F6E8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
+          >
+            <Download className="h-4 w-4" />
+            Export backup
+          </button>
+          <button
+            type="button"
+            onClick={() => importFileRef.current?.click()}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C34AFD]/60"
+          >
+            <FileUp className="h-4 w-4" />
+            Restore backup
+          </button>
+          <input
+            ref={importFileRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={(event) => void handleImportBackup(event)}
+            className="sr-only"
+            aria-label="Select Life Lines JSON backup"
+          />
+        </div>
+        {backupMessage && (
+          <p
+            role={backupMessageIsError ? 'alert' : 'status'}
+            className={`mt-3 text-xs ${
+              backupMessageIsError ? 'text-rose-700' : 'text-emerald-700'
+            }`}
+          >
+            {backupMessage}
+          </p>
+        )}
+      </section>
+      <section className={`${desktopCardClass} p-5`}>
+        <h2 className="mb-4 text-sm font-bold text-slate-900">Local database inspector</h2>
+        <RoomInspectorView dbState={dbState} onResetData={onResetData} />
+      </section>
+    </div>
+  );
+
+  const renderHelpView = () => (
+    <section className={`${desktopCardClass} max-w-3xl p-5 sm:p-6`}>
+      <h2 className="text-lg font-bold text-slate-900">Quick guide</h2>
+      <dl className="mt-4 divide-y divide-slate-100">
+        <div className="py-3">
+          <dt className="text-xs font-semibold text-slate-800">Search</dt>
+          <dd className="mt-1 text-xs text-slate-500">
+            Press <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono">/</kbd> to focus search. Search step names, saved notes, days, or page names.
+          </dd>
+        </div>
+        <div className="py-3">
+          <dt className="text-xs font-semibold text-slate-800">Offline data</dt>
+          <dd className="mt-1 text-xs text-slate-500">
+            Routine progress is stored locally on this device. Use Backup &amp; Data to export a copy.
+          </dd>
+        </div>
+        <div className="py-3">
+          <dt className="text-xs font-semibold text-slate-800">Calendar</dt>
+          <dd className="mt-1 text-xs text-slate-500">
+            Export an .ics schedule from Calendar Sync to import it into a calendar app.
+          </dd>
+        </div>
+        <div className="py-3">
+          <dt className="text-xs font-semibold text-slate-800">App version</dt>
+          <dd className="mt-1 text-xs text-slate-500">Life Lines 1.0.0 · Desktop</dd>
+        </div>
+      </dl>
+    </section>
+  );
+
+  const desktopPageMeta: Record<DesktopRoute, { title: string; description: string }> = {
+    dashboard: { title: 'Dashboard', description: "A clear view of today's routine and your cycle." },
+    today: { title: "Today's 9 Steps", description: 'Your time-blocked routine for the selected day.' },
+    plan: { title: `${plan.durationDays}-Day Plan`, description: 'Browse the full cycle roadmap.' },
+    logs: { title: 'Daily Logs', description: 'Review completion history and check-ins.' },
+    alarms: { title: 'Alarms & Reminders', description: 'Review and adjust each routine step time.' },
+    missed: { title: 'Missed & Overdue', description: 'See incomplete steps whose scheduled time passed.' },
+    calendar: { title: 'Calendar Sync', description: 'Review upcoming blocks or export an .ics calendar.' },
+    analytics: { title: 'Analytics', description: 'Progress totals from your locally saved routine.' },
+    journal: { title: 'Journal & Notes', description: 'Write and revisit daily reflections.' },
+    backup: { title: 'Backup & Data', description: 'Export local data or inspect stored records.' },
+    settings: { title: t.settingsTitle, description: 'Preferences for language, theme, reminders, and data.' },
+    help: { title: 'Help', description: 'Shortcuts and information about this offline app.' },
+  };
+
+  const renderDesktopRoute = () => {
+    switch (desktopRoute) {
+      case 'today':
+        return renderStepsContent();
+      case 'plan':
+        return renderPlanView();
+      case 'logs':
+        return renderHistoryContent((dayNumber) => onSelectDay(dayNumber), undefined, searchQuery);
+      case 'alarms':
+        return (
+          <div className="space-y-4">
+            <section className={`${desktopCardClass} p-4 text-xs leading-relaxed text-slate-600`}>
+              Step times are stored locally. This Windows build does not schedule operating-system
+              background notifications; the reminder preference remains available in Settings.
+            </section>
+            <section className={`${desktopCardClass} p-5`}>
+              {renderEditTimesContent()}
+            </section>
+          </div>
+        );
+      case 'missed':
+        return renderMissedView();
+      case 'calendar':
+        return renderCalendarView();
+      case 'analytics':
+        return renderAnalyticsView();
+      case 'journal':
+        return renderJournalView();
+      case 'backup':
+        return renderBackupView();
+      case 'settings':
+        return renderSettingsContent(() => handleDesktopNavigate('dashboard'));
+      case 'help':
+        return renderHelpView();
+      case 'dashboard':
+      default:
+        return renderDashboardView();
+    }
+  };
+
   // =========================================================================
   // RESET CONFIRMATION MODAL (In-App, Accessible, Light/Dark + Urdu)
   // =========================================================================
@@ -1286,7 +1998,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   // =========================================================================
   const renderMobileExperience = () => {
     if (mobileTab === 'splash') {
-      return renderSplashPanel('mobile');
+      return renderSplashPanel();
     }
 
     return (
@@ -1294,7 +2006,6 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         className={`min-h-screen w-full flex flex-col relative pt-[env(safe-area-inset-top)] ${phoneShellClass}`}
       >
         {renderArchedHeader({
-          mode: 'mobile',
           onBack: () =>
             mobileTab === 'steps' ? navigateMobileTab('splash') : navigateMobileTab('steps'),
           showRightUtility: true,
@@ -1330,86 +2041,54 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   };
 
   // =========================================================================
-  // DESKTOP / .EXE LAYOUT (Exact Sample-Image 3-Panel Pearlescent Triptych)
+  // DESKTOP / .EXE SIDEBAR SHELL
   // =========================================================================
-  const renderDesktopExperience = () => (
-    <div className="min-h-screen w-full bg-gradient-to-br from-[#9EC2D6] via-[#B2D0E0] to-[#94BACF] dark:from-[#040D17] dark:via-[#081A2E] dark:to-[#04101D] flex flex-col justify-center px-6 py-6 relative">
-      {/* Compact Top Utility Row (Brand + Urdu & Dark/Light Toggles) */}
-      <div className="w-full max-w-[1160px] mx-auto mb-5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,130,200,0.2)]">
-            <img src="./lifelines-icon.png" alt="" className="w-7 h-7 object-contain" />
-          </div>
-          <span
-            className={`font-extrabold text-[#0D3559] dark:text-[#F0F7FF] whitespace-nowrap ${
-              isUrdu ? 'text-2xl leading-[1.6]' : 'text-lg tracking-wide'
-            }`}
-          >
-            {t.appName}
-          </span>
-        </div>
+  const renderDesktopExperience = () => {
+    const page = desktopPageMeta[desktopRoute];
 
-        {savedToast && (
-          <div className="px-4 py-1.5 rounded-full bg-[#0D3559] dark:bg-[#00C8E8] text-white dark:text-[#041524] text-xs font-bold shadow-lg">
-            {savedToast}
-          </div>
-        )}
-
-        {renderUtilityControls()}
-      </div>
-
-      {/* Exact 3-Screen Sample Image Triptych — All 3 Panels Live & Synced */}
-      <div className="w-full max-w-[1160px] mx-auto grid grid-cols-3 gap-7 items-stretch">
-        {/* PHONE 1: Splash / Plan Launcher */}
-        {renderSplashPanel('desktop')}
-
-        {/* PHONE 2: Daily 9 Steps Checklist */}
-        <section
-          aria-label={t.navSteps}
-          className={`w-full rounded-[34px] h-[710px] flex flex-col overflow-hidden ${phoneShellClass} ${desktopCardShadow}`}
-        >
-          {renderArchedHeader({ mode: 'desktop' })}
-          <div className="flex-1 overflow-y-auto px-4 pt-1 pb-2">{renderStepsContent()}</div>
-          {renderBottomDock('steps', (key) => {
-            if (key !== 'steps') setDesktopRightView(key);
-          }, false)}
-        </section>
-
-        {/* PHONE 3: Care Profile, Accordions, Quick Actions + Sub-Views */}
-        <section
-          aria-label={t.navCare}
-          className={`w-full rounded-[34px] h-[710px] flex flex-col overflow-hidden ${phoneShellClass} ${desktopCardShadow}`}
-        >
-          {renderArchedHeader({
-            mode: 'desktop',
-            onBack: desktopRightView !== 'care' ? () => setDesktopRightView('care') : undefined,
-            onMenu: () =>
-              setDesktopRightView((v) => (v === 'settings' ? 'care' : 'settings')),
-          })}
-          <div className="flex-1 overflow-y-auto px-4 pt-1 pb-2">
-            {desktopRightView === 'care' &&
-              renderCareProfileContent((sub) => setDesktopRightView(sub))}
-            {desktopRightView === 'history' &&
-              renderHistoryContent(
-                (dayNum) => onSelectDay(dayNum),
-                () => setDesktopRightView('care')
+    return (
+      <div className="hidden h-screen min-w-[1024px] overflow-hidden bg-[#F7F9FC] lg:flex dark:bg-[#071321]">
+        <Sidebar
+          activeRoute={desktopRoute}
+          onNavigate={handleDesktopNavigate}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          missedCount={overdueSteps.length}
+          cycleInfo={{ durationDays: plan.durationDays, currentDay: currentDayNumber }}
+          steps={steps}
+          summaries={summaries}
+          onSelectDay={onSelectDay}
+          onSelectStep={setExpandedStepId}
+        />
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-[#F7F9FC] dark:bg-[#071321]">
+          <header className="sticky top-0 z-20 flex min-h-[76px] shrink-0 items-center justify-between gap-5 border-b border-slate-200/80 bg-white/90 px-6 py-3 backdrop-blur-md dark:border-slate-700 dark:bg-[#0D1C2C]/95 xl:px-9">
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                {page.title}
+              </h1>
+              <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
+                {page.description}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              {savedToast && (
+                <div
+                  role="status"
+                  className="max-w-[260px] truncate rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  {savedToast}
+                </div>
               )}
-            {desktopRightView === 'times' &&
-              renderEditTimesContent(() => setDesktopRightView('care'))}
-            {desktopRightView === 'settings' &&
-              renderSettingsContent(() => setDesktopRightView('care'))}
+              {renderUtilityControls()}
+            </div>
+          </header>
+          <div className="w-full flex-1 px-5 py-6 sm:px-7 lg:px-8 xl:px-10">
+            <div className="mx-auto w-full max-w-[1160px]">{renderDesktopRoute()}</div>
           </div>
-          {renderBottomDock(desktopRightView, (key) => {
-            if (key === 'steps') {
-              stepsListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            } else {
-              setDesktopRightView(key);
-            }
-          }, false)}
-        </section>
+        </main>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div dir={isUrdu ? 'rtl' : 'ltr'} className={isUrdu ? 'font-urdu' : 'font-sans'}>

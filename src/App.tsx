@@ -170,11 +170,17 @@ export default function App() {
     setSelectedDay(calculateCurrentDayNumber(getActivePlan(fresh)));
   };
 
+  const handleImportData = (importedState: RoutineDatabaseState) => {
+    setDbState(importedState);
+    setSelectedDay(calculateCurrentDayNumber(getActivePlan(importedState)));
+  };
+
   return (
     <LifeLinesApp
       isNativeMobile={isNativeMobile}
       language={prefs.language}
       theme={prefs.theme}
+      dbState={dbState}
       plan={activePlan}
       selectedDay={selectedDay}
       steps={dbState.steps}
@@ -192,6 +198,7 @@ export default function App() {
       onSaveSymptom={handleSaveSymptom}
       onUpdatePlan={handleUpdatePlan}
       onResetData={handleResetData}
+      onImportData={handleImportData}
     />
   );
 }
