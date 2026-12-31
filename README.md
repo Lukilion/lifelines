@@ -14,6 +14,12 @@ npm install
 npm run dev
 ```
 
+## App Branding
+- `public/lifelines-logo.png` is the full brand artwork used on the welcome screen.
+- `public/lifelines-icon.png` and `public/lifelines-icon.ico` are used for browser and Windows app icons.
+- Android launcher/adaptive icons and native splash images are in `android/app/src/main/res/mipmap-*` and `drawable-*`.
+- After changing the logo, update the web/Windows icon files and Android density-specific icon and splash assets, then rebuild with `npm run apk:debug` and `npm run desktop:build`.
+
 ## Build a Mobile App with Capacitor (Android `.apk`)
 
 ### One-Command Local APK Build

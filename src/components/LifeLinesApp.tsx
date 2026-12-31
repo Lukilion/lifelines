@@ -27,7 +27,6 @@ import {
   Sparkles,
   Sun,
   Trash2,
-  User,
   Wallet,
 } from 'lucide-react';
 import {
@@ -345,52 +344,26 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       {/* Top Bar */}
       <div className="px-5 pt-5 flex items-center justify-between gap-2 relative z-10">
         {mode === 'mobile' ? (
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] flex items-center justify-center text-white shadow-[0_6px_16px_rgba(0,152,216,0.35)]">
-            <User className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,152,216,0.2)]">
+            <img src="./lifelines-icon.png" alt="" className="w-8 h-8 object-contain" />
           </div>
         ) : (
           <div className="w-full flex justify-center">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] flex items-center justify-center text-white shadow-[0_6px_16px_rgba(0,152,216,0.35)]">
-              <User className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,152,216,0.2)]">
+              <img src="./lifelines-icon.png" alt="" className="w-8 h-8 object-contain" />
             </div>
           </div>
         )}
         {mode === 'mobile' && renderUtilityControls()}
       </div>
 
-      {/* Brand Title & Giant 3D Sculpted Concave-Convex Medallion */}
+      {/* Brand logo */}
       <div className="flex-1 flex flex-col items-center justify-center px-6 text-center relative z-10 py-5">
-        <h1
-          className={`font-extrabold text-[#0D3559] dark:text-[#F0F7FF] ${
-            isUrdu
-              ? 'text-[34px] leading-[1.8]'
-              : 'text-[26px] tracking-[0.06em] leading-tight'
-          }`}
-        >
-          {t.appName}
-          <span
-            className={`block font-bold ${
-              isUrdu
-                ? 'text-sm text-[#0082C8] dark:text-[#38D6F5] leading-[1.9]'
-                : 'text-[19px] tracking-[0.14em] mt-0.5'
-            }`}
-          >
-            {t.appSubtitle}
-          </span>
-        </h1>
-
-        {/* Iconic Giant 3D Sculpted Concave-Convex Circular Medallion */}
-        <div className="my-6 relative flex items-center justify-center">
-          <div className="w-48 h-48 rounded-full bg-gradient-to-br from-[#C4D0DF] via-[#F2F6FB] to-[#FFFFFF] dark:from-[#06101B] dark:via-[#122942] dark:to-[#1C3D5E] p-5 shadow-[14px_16px_32px_rgba(146,174,198,0.55),-12px_-12px_28px_rgba(255,255,255,0.95)] dark:shadow-[14px_16px_32px_rgba(0,0,0,0.72),-8px_-8px_22px_rgba(45,115,175,0.16)] flex items-center justify-center">
-            <div className="w-full h-full rounded-full bg-gradient-to-br from-[#FFFFFF] via-[#F4F7FB] to-[#DFE7F1] dark:from-[#0D2136] dark:via-[#112A44] dark:to-[#081625] p-4 shadow-[inset_6px_6px_14px_rgba(164,186,210,0.45),inset_-6px_-6px_14px_rgba(255,255,255,0.95)] dark:shadow-[inset_6px_6px_14px_rgba(2,8,16,0.78),inset_-6px_-6px_14px_rgba(48,118,175,0.18)] flex items-center justify-center">
-              <div className="w-full h-full rounded-full bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] p-3.5 shadow-[0_10px_24px_rgba(0,145,212,0.42)] flex items-center justify-center">
-                <div className="w-full h-full rounded-full border-[9px] border-white/95 relative flex items-center justify-center">
-                  <div className="w-full h-[9px] bg-white/95 rounded-full" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <img
+          src="./lifelines-logo.png"
+          alt={t.appName}
+          className="my-4 w-[min(72vw,300px)] max-h-[300px] object-contain"
+        />
 
         <p
           className={`text-[#5B7088] dark:text-[#9CB7D2] max-w-[260px] ${
@@ -490,8 +463,8 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           <div className="w-10 h-10 shrink-0" />
         )}
 
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] flex items-center justify-center text-white shadow-[0_5px_14px_rgba(0,152,216,0.35)] shrink-0">
-          <User className="w-5 h-5" />
+        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-[0_5px_14px_rgba(0,152,216,0.2)] shrink-0">
+          <img src="./lifelines-icon.png" alt="" className="w-8 h-8 object-contain" />
         </div>
 
         {options.showRightUtility ? (
@@ -1364,8 +1337,8 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       {/* Compact Top Utility Row (Brand + Urdu & Dark/Light Toggles) */}
       <div className="w-full max-w-[1160px] mx-auto mb-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] flex items-center justify-center text-white shadow-[0_6px_16px_rgba(0,130,200,0.35)]">
-            <HeartPulse className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,130,200,0.2)]">
+            <img src="./lifelines-icon.png" alt="" className="w-7 h-7 object-contain" />
           </div>
           <span
             className={`font-extrabold text-[#0D3559] dark:text-[#F0F7FF] whitespace-nowrap ${

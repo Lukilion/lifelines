@@ -59,6 +59,7 @@
       "package.json"
     ],
     "win": {
+      "icon": "public/lifelines-icon.ico",
       "target": "nsis"
     }
   }
