@@ -30,7 +30,7 @@ import {
   loadDatabaseState,
   saveDatabaseState,
 } from './data/routineStore';
-import { createSeedDatabaseState } from './data/seedData';
+import { createInitialDatabaseState } from './data/seedData';
 import { downloadAndroidProjectZip } from './data/androidProjectFiles';
 import { TodayView } from './components/TodayView';
 import { PlanConfigView } from './components/PlanConfigView';
@@ -69,7 +69,7 @@ export default function App() {
     return false;
   });
   const [dbState, setDbState] = useState<RoutineDatabaseState>(() => loadDatabaseState());
-  const [activeSection, setActiveSection] = useState<NavSection>('neomorphic');
+  const [activeSection, setActiveSection] = useState<NavSection>('today');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
 
@@ -180,8 +180,8 @@ export default function App() {
     }));
   };
 
-  const handleResetSeed = () => {
-    const fresh = createSeedDatabaseState();
+  const handleResetData = () => {
+    const fresh = createInitialDatabaseState();
     setDbState(fresh);
     setSelectedDay(calculateCurrentDayNumber(getActivePlan(fresh)));
   };
@@ -437,7 +437,7 @@ export default function App() {
           {activeSection === 'room' && (
             <RoomInspectorView
               dbState={dbState}
-              onResetSeed={handleResetSeed}
+              onResetData={handleResetData}
             />
           )}
         </main>

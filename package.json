@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
@@ -17,7 +18,8 @@
     "android:sync": "npm run build && npx cap sync android",
     "android:apk": "node scripts/build-apk.mjs debug",
     "apk:debug": "node scripts/build-apk.mjs debug",
-    "apk:release": "node scripts/build-apk.mjs release"
+    "apk:release": "node scripts/build-apk.mjs release",
+    "desktop:build": "npm run build && electron-builder --win nsis"
   },
   "dependencies": {
     "@capacitor/core": "^9.2.1",
@@ -39,8 +41,25 @@
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"
+  },
+  "build": {
+    "appId": "com.lifelines.app",
+    "productName": "Life Lines",
+    "directories": {
+      "output": "release-exe"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    }
   }
 }

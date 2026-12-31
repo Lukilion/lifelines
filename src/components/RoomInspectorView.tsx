@@ -4,7 +4,7 @@ import { RoutineDatabaseState } from '../types/routine';
 
 interface RoomInspectorViewProps {
   dbState: RoutineDatabaseState;
-  onResetSeed: () => void;
+  onResetData: () => void;
 }
 
 type TableName = 'plan_config' | 'steps' | 'completions' | 'symptoms';
@@ -18,7 +18,7 @@ function toEpochMs(dateStr: string | null): string {
 
 export const RoomInspectorView: React.FC<RoomInspectorViewProps> = ({
   dbState,
-  onResetSeed,
+  onResetData,
 }) => {
   const [table, setTable] = useState<TableName>('plan_config');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -43,7 +43,7 @@ export const RoomInspectorView: React.FC<RoomInspectorViewProps> = ({
       window.setTimeout(() => setConfirmReset(false), 3500);
       return;
     }
-    onResetSeed();
+    onResetData();
     setConfirmReset(false);
   };
 
@@ -72,7 +72,7 @@ export const RoomInspectorView: React.FC<RoomInspectorViewProps> = ({
           }`}
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          {confirmReset ? 'Click Again to Reset Data' : 'Reset Sample Data'}
+          {confirmReset ? 'Click Again to Reset Data' : 'Reset All Data'}
         </button>
       </div>
 

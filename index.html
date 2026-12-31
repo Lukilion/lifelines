@@ -21,4 +21,42 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
+{
+  "name": "lifelines",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "desktop:build": "npm run build && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.lifelines.app",
+    "productName": "Life Lines",
+    "directories": {
+      "output": "release-exe"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^6.0.0-beta.54",
+    "@electron-forge/maker-deb": "^6.0.0-beta.54",
+    "@electron-forge/maker-rpm": "^6.0.0-beta.54",
+    "electron": "^25.3.0",
+    "electron-builder": "^24.6.0",
+    "electron-reload": "^1.13.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "capacitor": "^3.0.0",
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "react-scripts": "5.0.0"
+  }
+}
 

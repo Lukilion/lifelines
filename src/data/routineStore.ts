@@ -6,17 +6,68 @@ import {
   StepItem,
   SymptomLog,
 } from '../types/routine';
-import { createSeedDatabaseState } from './seedData';
+import { createInitialDatabaseState, getTodayDateString } from './seedData';
 
 const STORAGE_KEY = 'careplan_room_store_v2';
+const LEGACY_DEMO_SYMPTOM_NOTES = new Set([
+  'Baseline stiffness in the morning; felt calmer after evening lentil soup.',
+  'Slight mid-afternoon flare before hydrating; chamomile steep helped sleep.',
+  'Completed all 9 steps on schedule. Noticeably lower bloating after lunch.',
+  'Missed ginger tonic during commute; pain held steady at moderate level.',
+  'Consistent energy through afternoon; morning fennel infusion felt soothing.',
+  'Woke up rested with mild tension only. Tracking ahead of schedule.',
+]);
+const LEGACY_DEMO_COMPLETION_KEYS = new Set(
+  ([
+    [1, [1, 2, 3, 4, 5, 6, 8]],
+    [2, [1, 2, 3, 4, 5, 6, 8, 9]],
+    [3, [1, 2, 3, 4, 5, 6, 7, 8, 9]],
+    [4, [1, 2, 3, 5, 6, 7, 8, 9]],
+    [5, [1, 2, 3, 4, 5, 6, 7, 8, 9]],
+    [6, [1, 2, 3, 4]],
+  ] as const).flatMap(([dayNumber, stepIds]) =>
+    stepIds.map((stepId) => `${dayNumber}:${stepId}`)
+  )
+);
+
+function clearLegacyDemoProgress(state: RoutineDatabaseState): RoutineDatabaseState {
+  const sampleNotes = state.symptoms
+    .map((symptom) => symptom.notes)
+    .filter((note): note is string => note !== null);
+  const completionKeys = state.completions.map(
+    (completion) => `${completion.dayNumber}:${completion.stepId}`
+  );
+  const matchesDemo =
+    state.planConfigs.length > 0 &&
+    state.symptoms.length === LEGACY_DEMO_SYMPTOM_NOTES.size &&
+    sampleNotes.length === LEGACY_DEMO_SYMPTOM_NOTES.size &&
+    sampleNotes.every((note) => LEGACY_DEMO_SYMPTOM_NOTES.has(note)) &&
+    new Set(sampleNotes).size === LEGACY_DEMO_SYMPTOM_NOTES.size &&
+    completionKeys.length === LEGACY_DEMO_COMPLETION_KEYS.size &&
+    new Set(completionKeys).size === LEGACY_DEMO_COMPLETION_KEYS.size &&
+    completionKeys.every((key) => LEGACY_DEMO_COMPLETION_KEYS.has(key)) &&
+    state.completions.every((completion) => completion.completed);
+
+  if (!matchesDemo) return state;
+
+  const activePlan = state.planConfigs.find((plan) => plan.isActive) ?? state.planConfigs[0];
+  return {
+    ...state,
+    planConfigs: state.planConfigs.map((plan) =>
+      plan.id === activePlan.id ? { ...plan, startDate: getTodayDateString() } : plan
+    ),
+    completions: [],
+    symptoms: [],
+  };
+}
 
 export function loadDatabaseState(): RoutineDatabaseState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const seed = createSeedDatabaseState();
-      saveDatabaseState(seed);
-      return seed;
+      const initialState = createInitialDatabaseState();
+      saveDatabaseState(initialState);
+      return initialState;
     }
     const parsed = JSON.parse(raw) as RoutineDatabaseState;
     if (
@@ -26,13 +77,15 @@ export function loadDatabaseState(): RoutineDatabaseState {
       !Array.isArray(parsed.completions) ||
       !Array.isArray(parsed.symptoms)
     ) {
-      const seed = createSeedDatabaseState();
-      saveDatabaseState(seed);
-      return seed;
+      const initialState = createInitialDatabaseState();
+      saveDatabaseState(initialState);
+      return initialState;
     }
-    return parsed;
+    const migrated = clearLegacyDemoProgress(parsed);
+    if (migrated !== parsed) saveDatabaseState(migrated);
+    return migrated;
   } catch {
-    return createSeedDatabaseState();
+    return createInitialDatabaseState();
   }
 }
 

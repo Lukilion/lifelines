@@ -84,116 +84,20 @@ export const DEFAULT_STEPS: StepItem[] = [
   },
 ];
 
-function formatDateOffset(daysAgo: number): string {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - daysAgo);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
+export function getTodayDateString(date = new Date()): string {
+  const today = date;
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
-function isoAt(daysAgo: number, time: string): string {
-  const [h, m] = time.split(':').map(Number);
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  d.setHours(h || 8, m || 0, 0, 0);
-  return d.toISOString();
-}
-
-export function createSeedDatabaseState(): RoutineDatabaseState {
-  const startDate = formatDateOffset(5);
-
-  const completions = [
-    ...[1, 2, 3, 4, 5, 6, 8].map((stepId) => ({
-      dayNumber: 1,
-      stepId,
-      completed: true,
-      completedAt: isoAt(5, DEFAULT_STEPS[stepId - 1].time),
-    })),
-    ...[1, 2, 3, 4, 5, 6, 8, 9].map((stepId) => ({
-      dayNumber: 2,
-      stepId,
-      completed: true,
-      completedAt: isoAt(4, DEFAULT_STEPS[stepId - 1].time),
-    })),
-    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((stepId) => ({
-      dayNumber: 3,
-      stepId,
-      completed: true,
-      completedAt: isoAt(3, DEFAULT_STEPS[stepId - 1].time),
-    })),
-    ...[1, 2, 3, 5, 6, 7, 8, 9].map((stepId) => ({
-      dayNumber: 4,
-      stepId,
-      completed: true,
-      completedAt: isoAt(2, DEFAULT_STEPS[stepId - 1].time),
-    })),
-    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((stepId) => ({
-      dayNumber: 5,
-      stepId,
-      completed: true,
-      completedAt: isoAt(1, DEFAULT_STEPS[stepId - 1].time),
-    })),
-    ...[1, 2, 3, 4].map((stepId) => ({
-      dayNumber: 6,
-      stepId,
-      completed: true,
-      completedAt: isoAt(0, DEFAULT_STEPS[stepId - 1].time),
-    })),
-  ];
-
-  const symptoms = [
-    {
-      id: 1,
-      dayNumber: 1,
-      painScore: 7,
-      notes: 'Baseline stiffness in the morning; felt calmer after evening lentil soup.',
-      recordedAt: isoAt(5, '21:40'),
-    },
-    {
-      id: 2,
-      dayNumber: 2,
-      painScore: 6,
-      notes: 'Slight mid-afternoon flare before hydrating; chamomile steep helped sleep.',
-      recordedAt: isoAt(4, '21:35'),
-    },
-    {
-      id: 3,
-      dayNumber: 3,
-      painScore: 5,
-      notes: 'Completed all 9 steps on schedule. Noticeably lower bloating after lunch.',
-      recordedAt: isoAt(3, '21:45'),
-    },
-    {
-      id: 4,
-      dayNumber: 4,
-      painScore: 5,
-      notes: 'Missed ginger tonic during commute; pain held steady at moderate level.',
-      recordedAt: isoAt(2, '21:20'),
-    },
-    {
-      id: 5,
-      dayNumber: 5,
-      painScore: 4,
-      notes: 'Consistent energy through afternoon; morning fennel infusion felt soothing.',
-      recordedAt: isoAt(1, '21:30'),
-    },
-    {
-      id: 6,
-      dayNumber: 6,
-      painScore: 3,
-      notes: 'Woke up rested with mild tension only. Tracking ahead of schedule.',
-      recordedAt: isoAt(0, '09:10'),
-    },
-  ];
-
+export function createInitialDatabaseState(): RoutineDatabaseState {
   return {
     planConfigs: [
       {
         id: 1,
-        startDate,
+        startDate: getTodayDateString(),
         durationDays: 45,
         isActive: true,
         stepTimeOverrides: {
@@ -207,7 +111,7 @@ export function createSeedDatabaseState(): RoutineDatabaseState {
       ingredientsEnglish: [...s.ingredientsEnglish],
       ingredientsLocal: [...s.ingredientsLocal],
     })),
-    completions,
-    symptoms,
+    completions: [],
+    symptoms: [],
   };
 }
