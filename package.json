@@ -72,6 +72,9 @@
     "win": {
       "icon": "public/lifelines-icon.ico",
       "target": "nsis"
+    },
+    "nsis": {
+      "artifactName": "Life-Lines-Setup-${version}.${ext}"
     }
   }
 }
