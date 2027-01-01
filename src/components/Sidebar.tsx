@@ -36,6 +36,8 @@ interface SidebarProps {
   summaries: DayHistorySummary[];
   onSelectDay: (day: number) => void;
   onSelectStep: (stepId: number) => void;
+  profileName: string;
+  profileAvatarDataUrl: string | null;
 }
 
 const ROUTINE_ROUTES: { id: DesktopRoute; icon: React.ElementType }[] = [
@@ -81,6 +83,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   summaries,
   onSelectDay,
   onSelectStep,
+  profileName,
+  profileAvatarDataUrl,
 }) => {
   const strings = DESKTOP_STRINGS[language];
   const searchRef = useRef<HTMLInputElement>(null);
@@ -440,11 +444,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="shrink-0 border-t border-slate-100 p-4 dark:border-slate-700">
         <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-3 dark:bg-[#112235]">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#C34AFD] via-[#D860FD] to-[#FF82F3] text-xs font-bold text-white shadow-sm">
-            LL
+            {profileAvatarDataUrl ? (
+              <img
+                src={profileAvatarDataUrl}
+                alt=""
+                className="h-full w-full rounded-full object-cover"
+              />
+            ) : (
+              profileName.slice(0, 2).toUpperCase()
+            )}
           </div>
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
-              {strings.sidebar.profileName}
+              {profileName}
             </p>
             <p className="mt-0.5 truncate text-[10px] text-slate-500 dark:text-slate-400">
               {strings.sidebar.profileSubtitle(cycleInfo.currentDay, cycleInfo.durationDays)}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   Activity,
   ArrowRight,
@@ -22,6 +23,7 @@ import {
   Menu,
   Moon,
   Pill,
+  RefreshCw,
   RotateCcw,
   Search,
   Settings,
@@ -29,6 +31,9 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Upload,
+  UserPlus,
+  UserRound,
   Wallet,
 } from 'lucide-react';
 import {
@@ -46,11 +51,28 @@ import {
 } from '../data/routineStore';
 import { AppLanguage, AppTheme, UI_STRINGS, URDU_STEPS_BY_ID } from '../data/i18n';
 import { DESKTOP_STRINGS } from '../data/desktopI18n';
+import { syncRoutineReminders } from '../data/localReminderNotifications';
+import { ApkInstaller } from '../data/apkInstaller';
+import {
+  fetchLatestRelease,
+  findReleaseApk,
+  isNewerVersion,
+} from '../data/githubUpdates';
+import { UserProfile } from '../data/profileStore';
 import { RoomInspectorView } from './RoomInspectorView';
 import { DesktopRoute, Sidebar } from './Sidebar';
 
 interface LifeLinesAppProps {
   isNativeMobile: boolean;
+  profiles: UserProfile[];
+  activeProfile: UserProfile;
+  onUpdateProfile: (
+    profileId: string,
+    patch: Partial<Pick<UserProfile, 'name' | 'avatarDataUrl'>>
+  ) => boolean;
+  onAddProfile: (name: string) => boolean;
+  onSwitchProfile: (profileId: string) => void;
+  onDeleteProfile: (profileId: string) => boolean;
   language: AppLanguage;
   theme: AppTheme;
   dbState: RoutineDatabaseState;
@@ -77,6 +99,59 @@ interface LifeLinesAppProps {
 type MobileTab = 'splash' | 'steps' | 'care' | 'history' | 'times' | 'settings';
 type CareSubView = 'care' | 'history' | 'times' | 'settings';
 type StepFilter = 'all' | 'pending' | 'done';
+type UpdateUiState =
+  | 'idle'
+  | 'checking'
+  | 'downloading'
+  | 'ready'
+  | 'installer-opened'
+  | 'permission-required'
+  | 'up-to-date'
+  | 'no-release'
+  | 'no-apk'
+  | 'available-link'
+  | 'error'
+  | 'unavailable';
+const REMINDERS_STORAGE_KEY = 'lifelines_reminders_enabled_v1';
+const MAX_AVATAR_FILE_SIZE = 5 * 1024 * 1024;
+
+function resizeAvatarImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('Unable to prepare the profile image'));
+        return;
+      }
+      const scale = Math.max(256 / image.width, 256 / image.height);
+      const width = image.width * scale;
+      const height = image.height * scale;
+      context.drawImage(image, (256 - width) / 2, (256 - height) / 2, width, height);
+      resolve(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Unable to read the profile image'));
+    };
+    image.src = objectUrl;
+  });
+}
+
+function saveReminderPreference(enabled: boolean): boolean {
+  try {
+    window.localStorage.setItem(REMINDERS_STORAGE_KEY, String(enabled));
+    return true;
+  } catch (error) {
+    console.error('Unable to save reminder preference', error);
+    return false;
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -164,8 +239,8 @@ function StepGlyph({ stepNumber, completed }: { stepNumber: number; completed: b
     <span
       className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-all ${
         completed
-          ? 'bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white shadow-[0_6px_14px_rgba(0,152,216,0.35),inset_0_1px_2px_rgba(255,255,255,0.6)]'
-          : 'bg-gradient-to-br from-[#E7F8FD] to-[#CFEBF7] dark:from-[#13324D] dark:to-[#0C243B] text-[#0094D4] dark:text-[#38D6F5] shadow-[inset_2px_2px_5px_rgba(148,184,210,0.45),inset_-2px_-2px_5px_rgba(255,255,255,0.9)] dark:shadow-[inset_2px_2px_6px_rgba(2,10,18,0.65),inset_-2px_-2px_5px_rgba(62,140,196,0.18)]'
+          ? 'bg-gradient-to-br from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white shadow-[0_6px_14px_rgba(142,64,179,0.22),inset_0_1px_2px_rgba(255,255,255,0.6)]'
+          : 'bg-gradient-to-br from-[#F8F3FA] to-[#EEE5F3] dark:from-[#271F2D] dark:to-[#211A26] text-[#C34AFD] dark:text-[#D860FD] shadow-[inset_2px_2px_5px_rgba(132,120,139,0.35),inset_-2px_-2px_5px_rgba(255,255,255,0.9)] dark:shadow-[inset_2px_2px_6px_rgba(2,10,18,0.65),inset_-2px_-2px_5px_rgba(96,70,105,0.15)]'
       }`}
     >
       {completed ? <Check className="w-5 h-5 stroke-[2.8]" /> : <Icon className="w-5 h-5" />}
@@ -175,6 +250,12 @@ function StepGlyph({ stepNumber, completed }: { stepNumber: number; completed: b
 
 export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   isNativeMobile,
+  profiles,
+  activeProfile,
+  onUpdateProfile,
+  onAddProfile,
+  onSwitchProfile,
+  onDeleteProfile,
   language,
   theme,
   dbState,
@@ -205,7 +286,19 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   const [openAccordion, setOpenAccordion] = useState<'plan' | 'checkin' | null>('checkin');
   const [painDraft, setPainDraft] = useState<number>(symptomLog?.painScore ?? 3);
   const [notesDraft, setNotesDraft] = useState<string>(symptomLog?.notes ?? '');
-  const [remindersEnabled, setRemindersEnabled] = useState<boolean>(true);
+  const [profileNameDraft, setProfileNameDraft] = useState(activeProfile.name);
+  const [newProfileName, setNewProfileName] = useState('');
+  const [updateState, setUpdateState] = useState<UpdateUiState>('idle');
+  const [updatePercent, setUpdatePercent] = useState<number | null>(null);
+  const [updateVersion, setUpdateVersion] = useState<string | null>(null);
+  const [remindersEnabled, setRemindersEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(REMINDERS_STORAGE_KEY) !== 'false';
+    } catch (error) {
+      console.error('Unable to read reminder preference', error);
+      return true;
+    }
+  });
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [showResetModal, setShowResetModal] = useState<boolean>(false);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
@@ -213,13 +306,64 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   const [now, setNow] = useState(() => new Date());
 
   const toastTimerRef = useRef<number | null>(null);
+  const reminderSyncRef = useRef<Promise<void>>(Promise.resolve());
+  const reminderEnableRequestedRef = useRef(false);
   const stepsListRef = useRef<HTMLDivElement | null>(null);
   const importFileRef = useRef<HTMLInputElement | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setProfileNameDraft(activeProfile.name);
+  }, [activeProfile.id, activeProfile.name]);
+
+  useEffect(() => {
+    const unsubscribe = window.lifeLinesDesktop?.onUpdateStatus((event) => {
+      setUpdateState(event.status === 'available' ? 'downloading' : event.status);
+      setUpdatePercent(event.percent ?? null);
+      setUpdateVersion(event.version ?? null);
+    });
+    return () => unsubscribe?.();
+  }, []);
 
   useEffect(() => {
     const timerId = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timerId);
   }, []);
+
+  useEffect(() => {
+    if (!isNativeMobile || Capacitor.getPlatform() !== 'android') return;
+    let active = true;
+    const sync = reminderSyncRef.current.then(async () => {
+      const result = await syncRoutineReminders({
+        enabled: remindersEnabled,
+        plan,
+        steps,
+        completions,
+        language,
+      });
+      if (!active) return;
+      if (result === 'permission-denied') {
+        saveReminderPreference(false);
+        setRemindersEnabled(false);
+        reminderEnableRequestedRef.current = false;
+        triggerToast(t.toastReminderPermissionDenied);
+      } else if (result === 'scheduled' && reminderEnableRequestedRef.current) {
+        reminderEnableRequestedRef.current = false;
+        triggerToast(t.toastRemindersOn);
+      }
+    });
+    reminderSyncRef.current = sync.catch((error: unknown) => {
+      console.error('Unable to sync routine notifications', error);
+      if (!active) return;
+      saveReminderPreference(false);
+      setRemindersEnabled(false);
+      reminderEnableRequestedRef.current = false;
+      triggerToast(t.toastReminderSetupFailed);
+    });
+    return () => {
+      active = false;
+    };
+  }, [completions, isNativeMobile, language, plan, remindersEnabled, steps]);
 
   useEffect(() => {
     setPainDraft(symptomLog?.painScore ?? 3);
@@ -267,6 +411,148 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     }
     toastTimerRef.current = window.setTimeout(() => setSavedToast(null), 2400);
   };
+
+  const handleCheckForUpdates = async () => {
+    setUpdateState('checking');
+    setUpdatePercent(null);
+    try {
+      if (window.lifeLinesDesktop) {
+        const result = await window.lifeLinesDesktop.checkForUpdates();
+        if (result.status === 'unavailable') setUpdateState('unavailable');
+        return;
+      }
+
+      const release = await fetchLatestRelease();
+      if (!release) {
+        setUpdateState('no-release');
+        return;
+      }
+      if (!isNewerVersion(release.tag_name, __APP_VERSION__)) {
+        setUpdateVersion(__APP_VERSION__);
+        setUpdateState('up-to-date');
+        return;
+      }
+
+      if (isNativeMobile && Capacitor.getPlatform() === 'android') {
+        const apk = findReleaseApk(release);
+        if (!apk) {
+          setUpdateState('no-apk');
+          return;
+        }
+        setUpdateState('downloading');
+        const result = await ApkInstaller.installFromUrl({
+          url: apk.browser_download_url,
+          sha256: apk.digest ?? undefined,
+        });
+        setUpdateState(
+          result.status === 'permission-required'
+            ? 'permission-required'
+            : 'installer-opened'
+        );
+        return;
+      }
+
+      setUpdateVersion(release.tag_name);
+      setUpdateState('available-link');
+      window.open(release.html_url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      console.error('Unable to check for updates', error);
+      setUpdateState('error');
+    }
+  };
+
+  const handleSaveProfileName = () => {
+    const name = profileNameDraft.trim();
+    if (!name) {
+      triggerToast(t.profileNameRequired);
+      return;
+    }
+    if (!onUpdateProfile(activeProfile.id, { name })) {
+      triggerToast(t.profileSaveFailed);
+      return;
+    }
+    setProfileNameDraft(name);
+    triggerToast(t.profileSaved);
+  };
+
+  const handleAddProfile = () => {
+    const name = newProfileName.trim();
+    if (!name) {
+      triggerToast(t.profileNameRequired);
+      return;
+    }
+    if (!onAddProfile(name)) {
+      triggerToast(t.profileSaveFailed);
+      return;
+    }
+    setNewProfileName('');
+    triggerToast(t.profileCreated(name));
+  };
+
+  const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (
+      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+      file.size > MAX_AVATAR_FILE_SIZE
+    ) {
+      triggerToast(t.profileAvatarError);
+      return;
+    }
+    try {
+      const avatarDataUrl = await resizeAvatarImage(file);
+      if (!onUpdateProfile(activeProfile.id, { avatarDataUrl })) {
+        triggerToast(t.profileSaveFailed);
+        return;
+      }
+      triggerToast(t.profileSaved);
+    } catch (error) {
+      console.error('Unable to process the profile picture', error);
+      triggerToast(t.profileAvatarError);
+    }
+  };
+
+  const handleDeleteProfile = (profile: UserProfile) => {
+    if (!window.confirm(t.profileDeleteConfirm(profile.name))) return;
+    if (onDeleteProfile(profile.id)) {
+      triggerToast(t.profileDeleted);
+    } else {
+      triggerToast(t.profileSaveFailed);
+    }
+  };
+
+  const getUpdateStatusMessage = () => {
+    switch (updateState) {
+      case 'checking':
+        return t.updateChecking;
+      case 'downloading':
+        return t.updateDownloading(updatePercent);
+      case 'ready':
+        return t.updateReady;
+      case 'installer-opened':
+        return t.updateInstallerOpened;
+      case 'permission-required':
+        return t.updateInstallPermission;
+      case 'up-to-date':
+        return t.updateLatest(updateVersion ?? __APP_VERSION__);
+      case 'no-release':
+        return t.updateNoRelease;
+      case 'no-apk':
+        return t.updateNoApk;
+      case 'available-link':
+        return t.updateAvailableLink(updateVersion ?? '');
+      case 'error':
+        return t.updateFailed;
+      case 'unavailable':
+        return t.updateUnavailable;
+      default:
+        return '';
+    }
+  };
+
+  const updateBusy =
+    updateState === 'checking' || updateState === 'downloading' || updateState === 'ready';
 
   const dayCompletions = useMemo(() => {
     const map = new Map<number, boolean>();
@@ -450,15 +736,15 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
 
   // Shared Neomorphic Surface Utility Classes (Light + Dark paired)
   const phoneShellClass =
-    'bg-gradient-to-b from-[#FAFBFD] via-[#EEF2F7] to-[#E3E9F2] dark:from-[#10253B] dark:via-[#0C1D30] dark:to-[#081524] text-[#0D3559] dark:text-[#F0F7FF]';
+    'bg-gradient-to-b from-[#FAFBFD] via-[#EEF2F7] to-[#E9E5EB] dark:from-[#271F2D] dark:via-[#211A26] dark:to-[#17131B] text-[#302637] dark:text-[#F8F5FA]';
   const raisedButtonClass =
-    'bg-[#EEF2F7] dark:bg-[#132C46] text-[#0D3559] dark:text-[#E8F4FF] shadow-[4px_4px_10px_#CBD6E4,-4px_-4px_10px_#FFFFFF] dark:shadow-[4px_4px_10px_rgba(2,9,17,0.75),-3px_-3px_8px_rgba(52,118,175,0.18)] active:scale-95 transition-all';
+    'bg-[#EEF2F7] dark:bg-[#271F2D] text-[#302637] dark:text-[#F3EDF7] shadow-[4px_4px_10px_#CBD6E4,-4px_-4px_10px_#FFFFFF] dark:shadow-[4px_4px_10px_rgba(2,9,17,0.75),-3px_-3px_8px_rgba(96,70,105,0.15)] active:scale-95 transition-all';
   const recessedWellClass =
-    'bg-gradient-to-b from-[#DCE4EE] to-[#EFF3F8] dark:from-[#081524] dark:to-[#10243A] shadow-[inset_4px_4px_8px_rgba(164,184,206,0.55),inset_-4px_-4px_8px_rgba(255,255,255,0.9)] dark:shadow-[inset_4px_4px_10px_rgba(2,8,16,0.8),inset_-3px_-3px_8px_rgba(48,112,168,0.16)]';
+    'bg-gradient-to-b from-[#DCE4EE] to-[#EFF3F8] dark:from-[#17131B] dark:to-[#271F2D] shadow-[inset_4px_4px_8px_rgba(132,120,139,0.42),inset_-4px_-4px_8px_rgba(255,255,255,0.9)] dark:shadow-[inset_4px_4px_10px_rgba(2,8,16,0.8),inset_-3px_-3px_8px_rgba(96,70,105,0.14)]';
   const raisedCardClass =
-    'bg-gradient-to-b from-[#FAFBFD] to-[#E6EDF5] dark:from-[#142F4B] dark:to-[#0E2238] shadow-[6px_6px_14px_rgba(162,184,206,0.45),-5px_-5px_12px_rgba(255,255,255,0.95)] dark:shadow-[6px_6px_16px_rgba(2,8,16,0.72),-4px_-4px_12px_rgba(52,120,178,0.14)]';
+    'bg-gradient-to-b from-[#FAFBFD] to-[#E6EDF5] dark:from-[#271F2D] dark:to-[#271F2D] shadow-[6px_6px_14px_rgba(132,120,139,0.35),-5px_-5px_12px_rgba(255,255,255,0.95)] dark:shadow-[6px_6px_16px_rgba(2,8,16,0.72),-4px_-4px_12px_rgba(96,70,105,0.12)]';
   const completedCardClass =
-    'bg-gradient-to-b from-[#EEF8FC] to-[#E1F1F8] dark:from-[#0C263D] dark:to-[#091D30] shadow-[inset_3px_3px_7px_rgba(146,182,208,0.45),inset_-3px_-3px_7px_rgba(255,255,255,0.95)] dark:shadow-[inset_3px_3px_8px_rgba(2,8,16,0.75),inset_-3px_-3px_7px_rgba(45,120,175,0.18)]';
+    'bg-gradient-to-b from-[#FAF7FC] to-[#F2ECF5] dark:from-[#211A26] dark:to-[#1B1620] shadow-[inset_3px_3px_7px_rgba(132,120,139,0.35),inset_-3px_-3px_7px_rgba(255,255,255,0.95)] dark:shadow-[inset_3px_3px_8px_rgba(2,8,16,0.75),inset_-3px_-3px_7px_rgba(96,70,105,0.15)]';
 
   const renderUtilityControls = () => (
     <div className="flex items-center gap-2">
@@ -468,7 +754,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         aria-label={isUrdu ? 'Switch to English' : 'اردو میں تبدیل کریں'}
         className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${raisedButtonClass}`}
       >
-        <Languages className="w-3.5 h-3.5 text-[#0082C8] dark:text-[#38D6F5]" />
+        <Languages className="w-3.5 h-3.5 text-[#C34AFD] dark:text-[#D860FD]" />
         <span className={isUrdu ? 'font-sans' : 'font-urdu text-sm leading-none'}>
           {isUrdu ? 'EN' : 'اردو'}
         </span>
@@ -480,9 +766,9 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${raisedButtonClass}`}
       >
         {theme === 'dark' ? (
-          <Sun className="w-4 h-4 text-[#38D6F5]" />
+          <Sun className="w-4 h-4 text-[#D860FD]" />
         ) : (
-          <Moon className="w-4 h-4 text-[#0082C8]" />
+          <Moon className="w-4 h-4 text-[#C34AFD]" />
         )}
       </button>
     </div>
@@ -510,7 +796,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         />
 
         <p
-          className={`text-[#5B7088] dark:text-[#9CB7D2] max-w-[260px] ${
+          className={`text-[#746D78] dark:text-[#BFB4C7] max-w-[260px] ${
             isUrdu ? 'text-sm leading-[2.1]' : 'text-xs leading-relaxed'
           }`}
         >
@@ -518,21 +804,21 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         </p>
 
         {/* Clean Unboxed Live Progress Metadata */}
-        <p className="mt-3 font-mono text-xs font-bold text-[#0082C8] dark:text-[#38D6F5] tabular-nums">
+        <p className="mt-3 font-mono text-xs font-bold text-[#C34AFD] dark:text-[#D860FD] tabular-nums">
           {t.dayProgress(selectedDay, plan.durationDays, completedCount, steps.length)} ({progressPct}%)
         </p>
 
         {/* Friendly Next-Up Hint */}
         {nextPendingStep ? (
           <div className="mt-3 text-center max-w-[255px]">
-            <p className="text-[11px] font-semibold text-[#5B7088] dark:text-[#8EB0CE]">
+            <p className="text-[11px] font-semibold text-[#746D78] dark:text-[#BFB3C7]">
               {t.nextUpLabel} ·{' '}
-              <span className="font-mono tabular-nums text-[#0D3559] dark:text-[#E8F4FF]">
+              <span className="font-mono tabular-nums text-[#302637] dark:text-[#F3EDF7]">
                 {formatDisplayTime(getEffectiveStepTime(nextPendingStep, plan), t.amLabel, t.pmLabel)}
               </span>
             </p>
             <p
-              className={`font-bold text-[#0D3559] dark:text-[#F0F7FF] truncate ${
+              className={`font-bold text-[#302637] dark:text-[#F8F5FA] truncate ${
                 isUrdu ? 'text-sm leading-[2]' : 'text-xs mt-0.5'
               }`}
             >
@@ -540,18 +826,18 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
             </p>
           </div>
         ) : (
-          <p className="mt-3 text-xs font-bold text-[#0082C8] dark:text-[#38D6F5]">
+          <p className="mt-3 text-xs font-bold text-[#C34AFD] dark:text-[#D860FD]">
             {t.allStepsDoneTitle}
           </p>
         )}
       </div>
 
-      {/* Bottom Curved Cyan Wave Drawer */}
-      <div className="relative pt-9 pb-7 px-6 bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] rounded-t-[44px] shadow-[0_-10px_28px_rgba(0,130,200,0.25)]">
+      {/* Neutral surface keeps the brand accent focused on the primary action. */}
+      <div className="relative pt-9 pb-7 px-6 bg-gradient-to-br from-[#FAFBFD] via-[#F7F2F9] to-[#EEE8F2] rounded-t-[44px] shadow-[0_-10px_28px_rgba(46,37,52,0.12)]">
         <button
           type="button"
           onClick={() => navigateMobileTab('steps')}
-          className={`w-full min-h-[48px] py-3.5 px-5 rounded-full bg-gradient-to-b from-[#FFFFFF] via-[#F4F7FB] to-[#DCE5F0] text-[#0D3559] font-extrabold shadow-[0_10px_24px_rgba(6,74,116,0.28),inset_0_2px_2px_#FFFFFF] active:scale-[0.98] transition-transform ${
+          className={`w-full min-h-[48px] py-3.5 px-5 rounded-full bg-gradient-to-r from-[#C34AFD] via-[#D860FD] to-[#FF82F3] text-white font-extrabold shadow-[0_8px_20px_rgba(142,64,179,0.22)] active:scale-[0.98] transition-transform ${
             isUrdu ? 'text-base leading-[1.8]' : 'text-sm tracking-[0.08em]'
           }`}
         >
@@ -559,13 +845,13 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         </button>
 
         <div className="mt-4 text-center">
-          <p className="text-[11px] text-white/90">
+          <p className="text-[11px] text-[#746D78]">
             {t.activeCycleLabel(plan.durationDays)}
           </p>
           <button
             type="button"
             onClick={() => handleDurationSwitch(plan.durationDays === 45 ? 50 : 45)}
-            className="mt-1 text-xs font-bold text-white underline underline-offset-4 hover:opacity-90"
+            className="mt-1 text-xs font-bold text-[#7223A0] underline underline-offset-4 hover:opacity-90"
           >
             {t.switchCycle(plan.durationDays === 45 ? 50 : 45)}
           </button>
@@ -575,7 +861,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   );
 
   // =========================================================================
-  // SHARED CURVED CYAN ARCH HEADER (Sample Image Phones 2 & 3)
+  // SHARED CURVED PURPLE ARCH HEADER (Sample Image Phones 2 & 3)
   // =========================================================================
   const renderArchedHeader = (options: {
     onBack?: () => void;
@@ -606,7 +892,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
             type="button"
             onClick={options.onMenu}
             aria-label={t.settingsTitle}
-            className="w-10 h-10 rounded-full bg-gradient-to-br from-[#00E5F5] to-[#0082C8] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(0,145,212,0.35)] active:scale-95 transition-transform shrink-0"
+            className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FF82F3] to-[#C34AFD] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(142,64,179,0.22)] active:scale-95 transition-transform shrink-0"
           >
             <Menu className="w-4 h-4" />
           </button>
@@ -615,9 +901,9 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         )}
       </div>
 
-      {/* Signature Curved Cyan Arch Ribbon */}
-      <div className="mx-3 h-7 rounded-t-[28px] bg-gradient-to-r from-[#00E5F5] via-[#00B2DC] to-[#0082C8] relative overflow-hidden">
-        <div className="absolute inset-x-0 -bottom-3 h-6 bg-[#F6F9FC] dark:bg-[#0F243A] rounded-t-[100%]" />
+      {/* Signature Curved Purple Gradient Ribbon */}
+      <div className="mx-3 h-7 rounded-t-[28px] bg-gradient-to-r from-[#FF82F3] via-[#D860FD] to-[#C34AFD] relative overflow-hidden">
+        <div className="absolute inset-x-0 -bottom-3 h-6 bg-[#F6F9FC] dark:bg-[#271F2D] rounded-t-[100%]" />
       </div>
     </header>
   );
@@ -634,7 +920,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       aria-label="App navigation"
       className={
         isFixed
-          ? 'fixed bottom-0 inset-x-0 px-4 pt-2 pb-[calc(0.65rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-[#E3E9F2] via-[#EEF2F7]/95 to-transparent dark:from-[#071320] dark:via-[#0B1C2E]/95 backdrop-blur-md z-30'
+          ? 'fixed bottom-0 inset-x-0 px-4 pt-2 pb-[calc(0.65rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-[#E9E5EB] via-[#EEF2F7]/95 to-transparent dark:from-[#141018] dark:via-[#1B1620]/95 backdrop-blur-md z-30'
           : 'px-4 pb-4 pt-2 shrink-0'
       }
     >
@@ -648,8 +934,8 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           title={t.navHistory}
           className={`min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors ${
             activeKey === 'history'
-              ? 'text-[#0082C8] dark:text-[#00E5F5]'
-              : 'text-[#54B8DC] dark:text-[#4C89AD] hover:text-[#0082C8]'
+              ? 'text-[#C34AFD] dark:text-[#FF82F3]'
+              : 'text-[#A46CB4] dark:text-[#877092] hover:text-[#C34AFD]'
           }`}
         >
           <Activity className="w-5 h-5" />
@@ -662,20 +948,20 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           title={t.navCare}
           className={`min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors ${
             activeKey === 'care'
-              ? 'text-[#0082C8] dark:text-[#00E5F5]'
-              : 'text-[#54B8DC] dark:text-[#4C89AD] hover:text-[#0082C8]'
+              ? 'text-[#C34AFD] dark:text-[#FF82F3]'
+              : 'text-[#A46CB4] dark:text-[#877092] hover:text-[#C34AFD]'
           }`}
         >
           <BarChart3 className="w-5 h-5" />
         </button>
 
-        {/* Centered Glowing Cyan Circular Medallion Button */}
+        {/* Centered Glowing Purple Circular Medallion Button */}
         <button
           type="button"
           onClick={() => onSelect('steps')}
           aria-label={t.navSteps}
           title={t.navSteps}
-          className="w-13 h-13 -mt-5 rounded-full bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white flex items-center justify-center shadow-[0_8px_20px_rgba(0,152,216,0.48),inset_0_1px_2px_rgba(255,255,255,0.65)] active:scale-95 transition-transform"
+          className="w-13 h-13 -mt-5 rounded-full bg-gradient-to-br from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white flex items-center justify-center shadow-[0_8px_20px_rgba(142,64,179,0.3),inset_0_1px_2px_rgba(255,255,255,0.65)] active:scale-95 transition-transform"
         >
           <Wallet className="w-5 h-5" />
         </button>
@@ -687,8 +973,8 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           title={t.quickTimes}
           className={`min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors ${
             activeKey === 'times'
-              ? 'text-[#0082C8] dark:text-[#00E5F5]'
-              : 'text-[#54B8DC] dark:text-[#4C89AD] hover:text-[#0082C8]'
+              ? 'text-[#C34AFD] dark:text-[#FF82F3]'
+              : 'text-[#A46CB4] dark:text-[#877092] hover:text-[#C34AFD]'
           }`}
         >
           <Bell className="w-5 h-5" />
@@ -701,8 +987,8 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           title={t.navSettings}
           className={`min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors ${
             activeKey === 'settings'
-              ? 'text-[#0082C8] dark:text-[#00E5F5]'
-              : 'text-[#54B8DC] dark:text-[#4C89AD] hover:text-[#0082C8]'
+              ? 'text-[#C34AFD] dark:text-[#FF82F3]'
+              : 'text-[#A46CB4] dark:text-[#877092] hover:text-[#C34AFD]'
           }`}
         >
           <Settings className="w-5 h-5" />
@@ -720,13 +1006,13 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h2
-            className={`font-extrabold text-[#0D3559] dark:text-[#F0F7FF] truncate ${
+            className={`font-extrabold text-[#302637] dark:text-[#F8F5FA] truncate ${
               isUrdu ? 'text-xl leading-[1.8]' : 'text-lg leading-tight'
             }`}
           >
             {t.dayRoutineTitle(selectedDay)}
           </h2>
-          <p className="text-xs text-[#5B7088] dark:text-[#93B4D2] font-mono tabular-nums">
+          <p className="text-xs text-[#746D78] dark:text-[#C1B5CA] font-mono tabular-nums">
             {formattedDate} · {t.doneCount(completedCount, steps.length)}
           </p>
         </div>
@@ -760,11 +1046,11 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t.searchPlaceholder}
-          className={`w-full bg-transparent font-medium text-[#0D3559] dark:text-[#F0F7FF] placeholder:text-[#6B8299] dark:placeholder:text-[#7699BA] focus:outline-none ${
+          className={`w-full bg-transparent font-medium text-[#302637] dark:text-[#F8F5FA] placeholder:text-[#7D7480] dark:placeholder:text-[#9A8AA2] focus:outline-none ${
             isUrdu ? 'text-sm leading-[1.8]' : 'text-xs'
           }`}
         />
-        <Search className="w-4 h-4 text-[#0D3559] dark:text-[#8FB8DA] shrink-0" />
+        <Search className="w-4 h-4 text-[#302637] dark:text-[#C2B5CB] shrink-0" />
       </div>
 
       {/* Simple Filter Buttons (All / To Do / Done) */}
@@ -784,7 +1070,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
               onClick={() => setStepFilter(item.id)}
               className={`min-h-[38px] rounded-full text-xs font-bold transition-all whitespace-nowrap ${
                 active
-                  ? 'bg-gradient-to-r from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white shadow-[0_5px_12px_rgba(0,130,200,0.32)]'
+                  ? 'bg-gradient-to-r from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white shadow-[0_5px_12px_rgba(142,64,179,0.21)]'
                   : raisedButtonClass
               }`}
             >
@@ -797,7 +1083,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       {/* Pearlescent Step Cards */}
       <div className="space-y-3">
         {filteredSteps.length === 0 ? (
-          <div className={`p-5 rounded-[22px] text-center text-xs text-[#5B7088] dark:text-[#93B4D2] ${recessedWellClass}`}>
+          <div className={`p-5 rounded-[22px] text-center text-xs text-[#746D78] dark:text-[#C1B5CA] ${recessedWellClass}`}>
             {t.noStepsFound}
           </div>
         ) : (
@@ -834,14 +1120,14 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                     <p
                       className={`font-bold truncate ${
                         isDone
-                          ? 'text-[#0073B1] dark:text-[#55C9F0] line-through'
-                          : 'text-[#0D3559] dark:text-[#F0F7FF]'
+                          ? 'text-[#7223A0] dark:text-[#D860FD] line-through'
+                          : 'text-[#302637] dark:text-[#F8F5FA]'
                       } ${isUrdu ? 'text-base leading-[1.9]' : 'text-sm'}`}
                     >
                       {localized.title}
                     </p>
                     <p
-                      className={`text-[#5B7088] dark:text-[#93B4D2] truncate ${
+                      className={`text-[#746D78] dark:text-[#C1B5CA] truncate ${
                         isUrdu ? 'text-xs leading-[1.9]' : 'text-[11px] mt-0.5'
                       }`}
                     >
@@ -856,10 +1142,10 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                     aria-label="Toggle step instructions"
                     className="text-end shrink-0 flex flex-col items-end justify-center min-h-[44px] ps-1"
                   >
-                    <span className="font-mono text-xs font-extrabold text-[#0D3559] dark:text-[#F0F7FF] tabular-nums whitespace-nowrap">
+                    <span className="font-mono text-xs font-extrabold text-[#302637] dark:text-[#F8F5FA] tabular-nums whitespace-nowrap">
                       {formatDisplayTime(effectiveTime, t.amLabel, t.pmLabel)}
                     </span>
-                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#0088C8] dark:text-[#38D6F5] mt-0.5">
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#C34AFD] dark:text-[#D860FD] mt-0.5">
                       <span>{isDone ? t.doneBadge : t.stepLabel(step.stepId)}</span>
                       {isExpanded ? (
                         <ChevronUp className="w-3 h-3" />
@@ -872,13 +1158,13 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
 
                 {/* Expanded Step Instructions & Big Friendly Action Button */}
                 {isExpanded && (
-                  <div className="px-4 pb-4 pt-2 border-t border-[#D6E1EE] dark:border-[#1E3B5A] space-y-3">
+                  <div className="px-4 pb-4 pt-2 border-t border-[#D6E1EE] dark:border-[#34283A] space-y-3">
                     <div>
-                      <p className="text-[11px] font-bold text-[#0082C8] dark:text-[#38D6F5]">
+                      <p className="text-[11px] font-bold text-[#C34AFD] dark:text-[#D860FD]">
                         {t.ingredientsHeading}
                       </p>
                       <p
-                        className={`text-[#0D3559] dark:text-[#E5F2FF] ${
+                        className={`text-[#302637] dark:text-[#F5F0F7] ${
                           isUrdu ? 'text-sm leading-[2.1]' : 'text-xs mt-1 leading-relaxed'
                         }`}
                       >
@@ -887,11 +1173,11 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                     </div>
                     {localized.prepNote && (
                       <div>
-                        <p className="text-[11px] font-bold text-[#0082C8] dark:text-[#38D6F5]">
+                        <p className="text-[11px] font-bold text-[#C34AFD] dark:text-[#D860FD]">
                           {t.prepNoteHeading}
                         </p>
                         <p
-                          className={`text-[#5B7088] dark:text-[#A4C1DC] ${
+                          className={`text-[#746D78] dark:text-[#C6BBD0] ${
                             isUrdu ? 'text-sm leading-[2.1]' : 'text-xs mt-1 leading-relaxed'
                           }`}
                         >
@@ -905,7 +1191,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                       className={`w-full min-h-[44px] py-2.5 rounded-full text-xs font-extrabold transition-all active:scale-[0.98] ${
                         isDone
                           ? raisedButtonClass
-                          : 'bg-gradient-to-r from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white shadow-[0_6px_16px_rgba(0,130,200,0.32)]'
+                          : 'bg-gradient-to-r from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white shadow-[0_6px_16px_rgba(142,64,179,0.21)]'
                       }`}
                     >
                       {isDone ? t.markIncomplete : t.markComplete}
@@ -927,22 +1213,22 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     <div className="space-y-4 pt-1">
       {/* Centered Sculpted Circular Medallion */}
       <div className="flex flex-col items-center text-center">
-        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#C4D0DF] via-[#F2F6FB] to-[#FFFFFF] dark:from-[#06101B] dark:via-[#122942] dark:to-[#1C3D5E] p-2.5 shadow-[10px_10px_22px_rgba(154,180,204,0.5),-8px_-8px_18px_rgba(255,255,255,0.95)] dark:shadow-[10px_10px_24px_rgba(0,0,0,0.72),-6px_-6px_16px_rgba(45,115,175,0.16)] flex items-center justify-center">
-          <div className="w-full h-full rounded-full bg-gradient-to-br from-[#FFFFFF] to-[#E3ECF5] dark:from-[#0D2136] dark:to-[#081625] shadow-[inset_4px_4px_10px_rgba(164,186,210,0.4),inset_-4px_-4px_10px_#FFFFFF] dark:shadow-[inset_4px_4px_10px_rgba(2,8,16,0.75),inset_-4px_-4px_10px_rgba(48,118,175,0.16)] flex items-center justify-center text-[#00A8D8] dark:text-[#38D6F5]">
+        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#C4D0DF] via-[#F2F6FB] to-[#FFFFFF] dark:from-[#100D13] dark:via-[#271F2D] dark:to-[#34283A] p-2.5 shadow-[10px_10px_22px_rgba(132,120,139,0.4),-8px_-8px_18px_rgba(255,255,255,0.95)] dark:shadow-[10px_10px_24px_rgba(0,0,0,0.72),-6px_-6px_16px_rgba(96,70,105,0.14)] flex items-center justify-center">
+          <div className="w-full h-full rounded-full bg-gradient-to-br from-[#FFFFFF] to-[#F1ECF4] dark:from-[#211A26] dark:to-[#17131B] shadow-[inset_4px_4px_10px_rgba(132,120,139,0.32),inset_-4px_-4px_10px_#FFFFFF] dark:shadow-[inset_4px_4px_10px_rgba(2,8,16,0.75),inset_-4px_-4px_10px_rgba(96,70,105,0.14)] flex items-center justify-center text-[#D860FD] dark:text-[#D860FD]">
             <ShieldCheck className="w-10 h-10" />
           </div>
         </div>
         <h2
-          className={`mt-2.5 font-extrabold text-[#0D3559] dark:text-[#F0F7FF] ${
+          className={`mt-2.5 font-extrabold text-[#302637] dark:text-[#F8F5FA] ${
             isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'
           }`}
         >
           {t.careProfileTitle}
         </h2>
-        <p className="text-xs text-[#5B7088] dark:text-[#93B4D2] font-mono tabular-nums">
+        <p className="text-xs text-[#746D78] dark:text-[#C1B5CA] font-mono tabular-nums">
           {t.cycleSubtitle(selectedDay, plan.durationDays, completedCount, steps.length)}
         </p>
-        <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0088C8] dark:text-[#38D6F5]">
+        <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#C34AFD] dark:text-[#D860FD]">
           <MapPin className="w-3.5 h-3.5 shrink-0" />
           <span>{t.offlineReadyLabel}</span>
         </p>
@@ -957,13 +1243,13 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
             onClick={() => setOpenAccordion(openAccordion === 'plan' ? null : 'plan')}
             className="w-full min-h-[48px] px-5 py-3 flex items-center justify-between text-start gap-2"
           >
-            <span className="text-xs font-extrabold text-[#0D3559] dark:text-[#F0F7FF]">
+            <span className="text-xs font-extrabold text-[#302637] dark:text-[#F8F5FA]">
               {t.cycleDurationTitle(plan.durationDays)}
             </span>
             {openAccordion === 'plan' ? (
-              <ChevronUp className="w-4 h-4 text-[#0D3559] dark:text-[#9BC4E2] shrink-0" />
+              <ChevronUp className="w-4 h-4 text-[#302637] dark:text-[#C9BCD2] shrink-0" />
             ) : (
-              <ChevronDown className="w-4 h-4 text-[#0D3559] dark:text-[#9BC4E2] shrink-0" />
+              <ChevronDown className="w-4 h-4 text-[#302637] dark:text-[#C9BCD2] shrink-0" />
             )}
           </button>
           {openAccordion === 'plan' && (
@@ -976,7 +1262,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                     onClick={() => handleDurationSwitch(days)}
                     className={`min-h-[42px] py-2 rounded-full text-xs font-extrabold transition-all ${
                       plan.durationDays === days
-                        ? 'bg-gradient-to-r from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white shadow-[0_6px_14px_rgba(0,130,200,0.3)]'
+                        ? 'bg-gradient-to-r from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white shadow-[0_6px_14px_rgba(142,64,179,0.2)]'
                         : raisedButtonClass
                     }`}
                   >
@@ -985,7 +1271,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                 ))}
               </div>
               <label className="block">
-                <span className="text-[11px] font-semibold text-[#5B7088] dark:text-[#93B4D2]">
+                <span className="text-[11px] font-semibold text-[#746D78] dark:text-[#C1B5CA]">
                   {t.startDateLabel}
                 </span>
                 <input
@@ -997,7 +1283,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                       triggerToast(t.toastUpdatedStart);
                     }
                   }}
-                  className="mt-1.5 w-full min-h-[42px] px-4 py-2 rounded-full bg-white/85 dark:bg-[#132C46] text-xs font-mono text-[#0D3559] dark:text-[#F0F7FF] border border-[#D4DFEC] dark:border-[#23486E]"
+                  className="mt-1.5 w-full min-h-[42px] px-4 py-2 rounded-full bg-white/85 dark:bg-[#271F2D] text-xs font-mono text-[#302637] dark:text-[#F8F5FA] border border-[#D4DFEC] dark:border-[#34283A]"
                 />
               </label>
             </div>
@@ -1011,20 +1297,20 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
             onClick={() => setOpenAccordion(openAccordion === 'checkin' ? null : 'checkin')}
             className="w-full min-h-[48px] px-5 py-3 flex items-center justify-between text-start gap-2"
           >
-            <span className="text-xs font-extrabold text-[#0D3559] dark:text-[#F0F7FF]">
+            <span className="text-xs font-extrabold text-[#302637] dark:text-[#F8F5FA]">
               {t.painCheckInTitle(symptomLog?.painScore ?? null)}
             </span>
             {openAccordion === 'checkin' ? (
-              <ChevronUp className="w-4 h-4 text-[#0D3559] dark:text-[#9BC4E2] shrink-0" />
+              <ChevronUp className="w-4 h-4 text-[#302637] dark:text-[#C9BCD2] shrink-0" />
             ) : (
-              <ChevronDown className="w-4 h-4 text-[#0D3559] dark:text-[#9BC4E2] shrink-0" />
+              <ChevronDown className="w-4 h-4 text-[#302637] dark:text-[#C9BCD2] shrink-0" />
             )}
           </button>
           {openAccordion === 'checkin' && (
             <div className="px-5 pb-4 pt-1 space-y-3">
-              <div className="flex items-center justify-between text-[11px] font-bold text-[#5B7088] dark:text-[#93B4D2]">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#746D78] dark:text-[#C1B5CA]">
                 <span>{t.painMild}</span>
-                <span className="font-mono text-sm font-extrabold text-[#0082C8] dark:text-[#38D6F5] tabular-nums">
+                <span className="font-mono text-sm font-extrabold text-[#C34AFD] dark:text-[#D860FD] tabular-nums">
                   {painDraft} / 10
                 </span>
                 <span>{t.painSevere}</span>
@@ -1039,8 +1325,8 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                     onClick={() => setPainDraft(num)}
                     className={`min-h-[36px] rounded-xl font-mono text-xs font-extrabold tabular-nums transition-all ${
                       painDraft === num
-                        ? 'bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white shadow-[0_4px_10px_rgba(0,130,200,0.35)]'
-                        : 'bg-white/75 dark:bg-[#132C46] text-[#0D3559] dark:text-[#D9ECFF]'
+                        ? 'bg-gradient-to-br from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white shadow-[0_4px_10px_rgba(142,64,179,0.22)]'
+                        : 'bg-white/75 dark:bg-[#271F2D] text-[#302637] dark:text-[#F2ECF6]'
                     }`}
                   >
                     {num}
@@ -1053,14 +1339,14 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                 value={notesDraft}
                 onChange={(e) => setNotesDraft(e.target.value)}
                 placeholder={t.notesPlaceholder}
-                className={`w-full px-3.5 py-2 rounded-2xl bg-white/85 dark:bg-[#132C46] text-[#0D3559] dark:text-[#F0F7FF] placeholder:text-[#7C92A8] dark:placeholder:text-[#6F93B5] border border-[#D4DFEC] dark:border-[#23486E] focus:outline-none ${
+                className={`w-full px-3.5 py-2 rounded-2xl bg-white/85 dark:bg-[#271F2D] text-[#302637] dark:text-[#F8F5FA] placeholder:text-[#837A87] dark:placeholder:text-[#91829A] border border-[#D4DFEC] dark:border-[#34283A] focus:outline-none ${
                   isUrdu ? 'text-sm leading-[1.9]' : 'text-xs'
                 }`}
               />
               <button
                 type="button"
                 onClick={handleSavePain}
-                className="w-full min-h-[44px] py-2.5 rounded-full bg-gradient-to-r from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white text-xs font-extrabold shadow-[0_6px_14px_rgba(0,130,200,0.32)] active:scale-[0.98] transition-transform"
+                className="w-full min-h-[44px] py-2.5 rounded-full bg-gradient-to-r from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white text-xs font-extrabold shadow-[0_6px_14px_rgba(142,64,179,0.21)] active:scale-[0.98] transition-transform"
               >
                 {t.saveCheckIn}
               </button>
@@ -1069,7 +1355,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         </div>
       </div>
 
-      {/* 3 Circular Neomorphic Cyan Quick-Action Medallions (Sample Image Phone 3) */}
+      {/* 3 Circular Neomorphic Purple Quick-Action Medallions (Sample Image Phone 3) */}
       <div className="grid grid-cols-3 gap-3 pt-2">
         {[
           { label: t.quickHistory, icon: Calendar, target: 'history' as const },
@@ -1084,12 +1370,12 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
               onClick={() => onNavigateSub(item.target)}
               className="flex flex-col items-center gap-2 group"
             >
-              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#FFFFFF] to-[#DFE7F1] dark:from-[#1A3959] dark:to-[#0C1E31] p-2.5 shadow-[6px_6px_14px_rgba(154,180,204,0.5),-5px_-5px_12px_#FFFFFF] dark:shadow-[6px_6px_16px_rgba(0,0,0,0.68),-4px_-4px_12px_rgba(48,118,175,0.16)] flex items-center justify-center group-active:scale-95 transition-transform">
-                <div className="w-full h-full rounded-full bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,140,205,0.35)]">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#FFFFFF] to-[#DFE7F1] dark:from-[#34283A] dark:to-[#211A26] p-2.5 shadow-[6px_6px_14px_rgba(132,120,139,0.4),-5px_-5px_12px_#FFFFFF] dark:shadow-[6px_6px_16px_rgba(0,0,0,0.68),-4px_-4px_12px_rgba(96,70,105,0.14)] flex items-center justify-center group-active:scale-95 transition-transform">
+                <div className="w-full h-full rounded-full bg-gradient-to-br from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(142,64,179,0.22)]">
                   <Icon className="w-5 h-5" />
                 </div>
               </div>
-              <span className="text-xs font-bold text-[#0D3559] dark:text-[#E8F4FF] whitespace-nowrap">
+              <span className="text-xs font-bold text-[#302637] dark:text-[#F3EDF7] whitespace-nowrap">
                 {item.label}
               </span>
             </button>
@@ -1122,10 +1408,10 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       <div className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className={`font-extrabold text-[#0D3559] dark:text-[#F0F7FF] ${isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'}`}>
+          <h2 className={`font-extrabold text-[#302637] dark:text-[#F8F5FA] ${isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'}`}>
             {t.historyTitle}
           </h2>
-          <p className="text-xs text-[#5B7088] dark:text-[#93B4D2]">{t.historySubtitle}</p>
+          <p className="text-xs text-[#746D78] dark:text-[#C1B5CA]">{t.historySubtitle}</p>
         </div>
         {onBack && (
           <button
@@ -1139,7 +1425,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
       </div>
 
       {visibleSummaries.length === 0 ? (
-        <div className={`p-6 rounded-[22px] text-center text-xs text-[#5B7088] dark:text-[#93B4D2] ${recessedWellClass}`}>
+        <div className={`p-6 rounded-[22px] text-center text-xs text-[#746D78] dark:text-[#C1B5CA] ${recessedWellClass}`}>
           {normalizedQuery && summaries.length > 0
             ? `No logs match "${filterQuery}".`
             : t.historyEmpty}
@@ -1154,20 +1440,20 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
               className={`w-full p-3.5 rounded-[20px] flex items-center justify-between text-start active:scale-[0.99] transition-transform ${raisedCardClass}`}
             >
               <div>
-                <p className="text-sm font-extrabold text-[#0D3559] dark:text-[#F0F7FF]">
+                <p className="text-sm font-extrabold text-[#302637] dark:text-[#F8F5FA]">
                   {t.dayRoutineTitle(day.dayNumber)}
                 </p>
-                <p className="text-[11px] text-[#5B7088] dark:text-[#93B4D2] font-mono">
+                <p className="text-[11px] text-[#746D78] dark:text-[#C1B5CA] font-mono">
                   {formatDateForDay(plan.startDate, day.dayNumber, language)}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 {day.symptomLog !== null && (
-                  <span className="font-mono text-xs font-bold text-[#0082C8] dark:text-[#38D6F5] tabular-nums">
+                  <span className="font-mono text-xs font-bold text-[#C34AFD] dark:text-[#D860FD] tabular-nums">
                     {t.painLabel(day.symptomLog.painScore)}
                   </span>
                 )}
-                <span className="font-mono text-xs font-extrabold text-[#0D3559] dark:text-[#F0F7FF] tabular-nums">
+                <span className="font-mono text-xs font-extrabold text-[#302637] dark:text-[#F8F5FA] tabular-nums">
                   {day.completedCount}/{day.totalStepsCount}
                 </span>
               </div>
@@ -1186,10 +1472,10 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     <div className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className={`font-extrabold text-[#0D3559] dark:text-[#F0F7FF] ${isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'}`}>
+          <h2 className={`font-extrabold text-[#302637] dark:text-[#F8F5FA] ${isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'}`}>
             {t.editTimesTitle}
           </h2>
-          <p className="text-xs text-[#5B7088] dark:text-[#93B4D2]">{t.editTimesSubtitle}</p>
+          <p className="text-xs text-[#746D78] dark:text-[#C1B5CA]">{t.editTimesSubtitle}</p>
         </div>
         {onBack && (
           <button
@@ -1212,11 +1498,11 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
               className={`p-3 rounded-[20px] flex items-center justify-between gap-3 ${raisedCardClass}`}
             >
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold text-[#0082C8] dark:text-[#38D6F5]">
+                <p className="text-[11px] font-bold text-[#C34AFD] dark:text-[#D860FD]">
                   {t.stepLabel(step.stepId)}
                 </p>
                 <p
-                  className={`font-bold text-[#0D3559] dark:text-[#F0F7FF] truncate ${
+                  className={`font-bold text-[#302637] dark:text-[#F8F5FA] truncate ${
                     isUrdu ? 'text-sm leading-[1.9]' : 'text-xs'
                   }`}
                 >
@@ -1228,7 +1514,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
                 value={effectiveTime}
                 onChange={(e) => handleStepTimeOverride(step.stepId, e.target.value)}
                 aria-label={`${localized.title} time`}
-                className="min-h-[40px] px-3 py-1.5 rounded-full bg-white/85 dark:bg-[#0D2136] text-xs font-mono font-bold text-[#0D3559] dark:text-[#F0F7FF] border border-[#D4DFEC] dark:border-[#23486E] shrink-0"
+                className="min-h-[40px] px-3 py-1.5 rounded-full bg-white/85 dark:bg-[#211A26] text-xs font-mono font-bold text-[#302637] dark:text-[#F8F5FA] border border-[#D4DFEC] dark:border-[#34283A] shrink-0"
               />
             </div>
           );
@@ -1243,7 +1529,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   const renderSettingsContent = (onBack?: () => void, onOpenSplash?: () => void) => (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className={`font-extrabold text-[#0D3559] dark:text-[#F0F7FF] ${isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'}`}>
+        <h2 className={`font-extrabold text-[#302637] dark:text-[#F8F5FA] ${isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'}`}>
           {t.settingsTitle}
         </h2>
         {onBack && (
@@ -1257,27 +1543,166 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         )}
       </div>
 
+      <section className={`p-4 rounded-[22px] space-y-4 ${raisedCardClass}`}>
+        <div>
+          <h3 className="text-sm font-extrabold text-[#302637] dark:text-[#F8F5FA]">
+            {t.profilesTitle}
+          </h3>
+          <p className="mt-1 text-[11px] text-[#746D78] dark:text-[#C1B5CA]">
+            {t.profilesDescription}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#C34AFD] via-[#D860FD] to-[#FF82F3] text-white">
+              {activeProfile.avatarDataUrl ? (
+                <img
+                  src={activeProfile.avatarDataUrl}
+                  alt={activeProfile.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <UserRound className="h-6 w-6" aria-hidden="true" />
+              )}
+            </div>
+            <div>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleAvatarChange}
+                className="hidden"
+              />
+              <p className="mb-1 text-[11px] font-semibold text-[#746D78] dark:text-[#C1B5CA]">
+                {t.profileAvatarLabel}
+              </p>
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-bold ${raisedButtonClass}`}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {t.profileChangeAvatar}
+              </button>
+            </div>
+          </div>
+          <label className="min-w-[180px] flex-1">
+            <span className="mb-1 block text-[11px] font-semibold text-[#746D78] dark:text-[#C1B5CA]">
+              {t.profileNameLabel}
+            </span>
+            <input
+              value={profileNameDraft}
+              onChange={(event) => setProfileNameDraft(event.target.value)}
+              placeholder={t.profileNamePlaceholder}
+              maxLength={60}
+              className="min-h-[40px] w-full rounded-xl border border-[#D4DFEC] bg-white/85 px-3 text-sm text-[#302637] outline-none focus:border-[#C34AFD]/60 focus:ring-2 focus:ring-[#C34AFD]/15 dark:border-[#34283A] dark:bg-[#211A26] dark:text-[#F8F5FA]"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={handleSaveProfileName}
+            className={`min-h-[40px] rounded-full px-4 text-xs font-bold ${raisedButtonClass}`}
+          >
+            {t.profileSaveName}
+          </button>
+        </div>
+
+        <div className="space-y-2 border-t border-[#D6E1EE] pt-3 dark:border-[#34283A]">
+          {profiles.map((profile) => (
+            <div
+              key={profile.id}
+              className="flex min-h-[48px] items-center gap-2 rounded-xl bg-white/55 px-3 dark:bg-[#211A26]/70"
+            >
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#C34AFD] to-[#FF82F3] text-xs font-bold text-white">
+                {profile.avatarDataUrl ? (
+                  <img
+                    src={profile.avatarDataUrl}
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  profile.name.slice(0, 1).toUpperCase()
+                )}
+              </div>
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#302637] dark:text-[#F8F5FA]">
+                {profile.name}
+              </span>
+              {profile.id === activeProfile.id ? (
+                <span className="text-[10px] font-bold text-[#8D36BB] dark:text-[#DE9AFF]">
+                  {t.profileActive}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onSwitchProfile(profile.id)}
+                  className={`min-h-[32px] rounded-full px-3 text-[11px] font-bold ${raisedButtonClass}`}
+                >
+                  {t.profileSwitch}
+                </button>
+              )}
+              {profiles.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteProfile(profile)}
+                  aria-label={`${t.profileDelete}: ${profile.name}`}
+                  className="min-h-[32px] rounded-full px-3 text-[11px] font-bold text-rose-600 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                >
+                  {t.profileDelete}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-end gap-2 border-t border-[#D6E1EE] pt-3 dark:border-[#34283A]">
+          <label className="min-w-[180px] flex-1">
+            <span className="mb-1 block text-[11px] font-semibold text-[#746D78] dark:text-[#C1B5CA]">
+              {t.profileNewUserLabel}
+            </span>
+            <input
+              value={newProfileName}
+              onChange={(event) => setNewProfileName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') handleAddProfile();
+              }}
+              placeholder={t.profileNamePlaceholder}
+              maxLength={60}
+              className="min-h-[40px] w-full rounded-xl border border-[#D4DFEC] bg-white/85 px-3 text-sm text-[#302637] outline-none focus:border-[#C34AFD]/60 focus:ring-2 focus:ring-[#C34AFD]/15 dark:border-[#34283A] dark:bg-[#211A26] dark:text-[#F8F5FA]"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={handleAddProfile}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-gradient-to-r from-[#C34AFD] via-[#D860FD] to-[#FF82F3] px-4 text-xs font-bold text-white shadow-sm"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            {t.profileAddUser}
+          </button>
+        </div>
+      </section>
+
       <div className={`p-4 rounded-[22px] space-y-4 ${raisedCardClass}`}>
         {/* Language Toggle (English / Urdu Noori Nastaleeq) */}
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[#0D3559] dark:text-[#F0F7FF]">{t.languageLabel}</p>
-            <p className="text-[11px] text-[#5B7088] dark:text-[#93B4D2]">{t.languageDesc}</p>
+            <p className="text-sm font-bold text-[#302637] dark:text-[#F8F5FA]">{t.languageLabel}</p>
+            <p className="text-[11px] text-[#746D78] dark:text-[#C1B5CA]">{t.languageDesc}</p>
           </div>
           <button
             type="button"
             onClick={onToggleLanguage}
-            className="min-h-[40px] px-4 rounded-full bg-gradient-to-r from-[#00E5F5] via-[#00B2DC] to-[#0082C8] text-white text-xs font-extrabold shadow-[0_4px_12px_rgba(0,130,200,0.3)] whitespace-nowrap shrink-0"
+            className="min-h-[40px] px-4 rounded-full bg-gradient-to-r from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white text-xs font-extrabold shadow-[0_4px_12px_rgba(142,64,179,0.2)] whitespace-nowrap shrink-0"
           >
             {isUrdu ? 'English' : 'اردو'}
           </button>
         </div>
 
         {/* Light / Dark Mode Toggle */}
-        <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#1E3B5A] flex items-center justify-between gap-3">
+        <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#34283A] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[#0D3559] dark:text-[#F0F7FF]">{t.themeLabel}</p>
-            <p className="text-[11px] text-[#5B7088] dark:text-[#93B4D2]">{t.themeDesc}</p>
+            <p className="text-sm font-bold text-[#302637] dark:text-[#F8F5FA]">{t.themeLabel}</p>
+            <p className="text-[11px] text-[#746D78] dark:text-[#C1B5CA]">{t.themeDesc}</p>
           </div>
           <button
             type="button"
@@ -1286,12 +1711,12 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           >
             {theme === 'dark' ? (
               <>
-                <Sun className="w-3.5 h-3.5 text-[#38D6F5]" />
+                <Sun className="w-3.5 h-3.5 text-[#D860FD]" />
                 <span>{t.lightMode}</span>
               </>
             ) : (
               <>
-                <Moon className="w-3.5 h-3.5 text-[#0082C8]" />
+                <Moon className="w-3.5 h-3.5 text-[#C34AFD]" />
                 <span>{t.darkMode}</span>
               </>
             )}
@@ -1299,27 +1724,34 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         </div>
 
         {/* Daily Reminders Toggle */}
-        <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#1E3B5A] flex items-center justify-between gap-3">
+        <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#34283A] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[#0D3559] dark:text-[#F0F7FF]">{t.remindersLabel}</p>
-            <p className="text-[11px] text-[#5B7088] dark:text-[#93B4D2]">
+            <p className="text-sm font-bold text-[#302637] dark:text-[#F8F5FA]">{t.remindersLabel}</p>
+            <p className="text-[11px] text-[#746D78] dark:text-[#C1B5CA]">
               {t.remindersDesc(plan.durationDays)}
             </p>
           </div>
           <button
             type="button"
             onClick={() => {
-              setRemindersEnabled((prev) => {
-                const next = !prev;
+              const next = !remindersEnabled;
+              if (!saveReminderPreference(next)) {
+                triggerToast(t.toastReminderSetupFailed);
+                return;
+              }
+              setRemindersEnabled(next);
+              if (next && isNativeMobile && Capacitor.getPlatform() === 'android') {
+                reminderEnableRequestedRef.current = true;
+              } else {
+                reminderEnableRequestedRef.current = false;
                 triggerToast(next ? t.toastRemindersOn : t.toastRemindersOff);
-                return next;
-              });
+              }
             }}
             aria-label={t.remindersLabel}
             className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 ${
               remindersEnabled
-                ? 'bg-gradient-to-r from-[#00C8E8] to-[#0082C8]'
-                : 'bg-[#CBD6E4] dark:bg-[#23415F]'
+                ? 'bg-gradient-to-r from-[#E67BFA] to-[#C34AFD]'
+                : 'bg-[#CBD6E4] dark:bg-[#34283A]'
             }`}
           >
             <div
@@ -1335,12 +1767,12 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         </div>
 
         {/* Calendar Export (.ics) */}
-        <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#1E3B5A] flex items-center justify-between gap-3">
+        <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#34283A] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[#0D3559] dark:text-[#F0F7FF]">
+            <p className="text-sm font-bold text-[#302637] dark:text-[#F8F5FA]">
               {t.calendarExportLabel}
             </p>
-            <p className="text-[11px] text-[#5B7088] dark:text-[#93B4D2]">
+            <p className="text-[11px] text-[#746D78] dark:text-[#C1B5CA]">
               {t.calendarExportDesc}
             </p>
           </div>
@@ -1349,19 +1781,19 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
             onClick={handleExportCalendar}
             className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${raisedButtonClass}`}
           >
-            <Download className="w-3.5 h-3.5 text-[#0082C8] dark:text-[#38D6F5]" />
+            <Download className="w-3.5 h-3.5 text-[#C34AFD] dark:text-[#D860FD]" />
             <span>{t.exportButton}</span>
           </button>
         </div>
 
         {/* Return to Launch Screen (mobile) */}
         {onOpenSplash && (
-          <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#1E3B5A] flex items-center justify-between gap-3">
+          <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#34283A] flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-bold text-[#0D3559] dark:text-[#F0F7FF]">
+              <p className="text-sm font-bold text-[#302637] dark:text-[#F8F5FA]">
                 {t.launchScreenLabel}
               </p>
-              <p className="text-[11px] text-[#5B7088] dark:text-[#93B4D2]">
+              <p className="text-[11px] text-[#746D78] dark:text-[#C1B5CA]">
                 {t.launchScreenDesc}
               </p>
             </div>
@@ -1370,17 +1802,17 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
               onClick={onOpenSplash}
               className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${raisedButtonClass}`}
             >
-              <RotateCcw className="w-3.5 h-3.5 text-[#0082C8] dark:text-[#38D6F5]" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#C34AFD] dark:text-[#D860FD]" />
               <span>{t.openLabel}</span>
             </button>
           </div>
         )}
 
         {/* Reset Progress */}
-        <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#1E3B5A] flex items-center justify-between gap-3">
+        <div className="pt-3.5 border-t border-[#D6E1EE] dark:border-[#34283A] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[#0D3559] dark:text-[#F0F7FF]">{t.resetLabel}</p>
-            <p className="text-[11px] text-[#5B7088] dark:text-[#93B4D2]">{t.resetDesc}</p>
+            <p className="text-sm font-bold text-[#302637] dark:text-[#F8F5FA]">{t.resetLabel}</p>
+            <p className="text-[11px] text-[#746D78] dark:text-[#C1B5CA]">{t.resetDesc}</p>
           </div>
           <button
             type="button"
@@ -1392,6 +1824,34 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           </button>
         </div>
       </div>
+
+      <section className={`p-4 rounded-[22px] space-y-3 ${raisedCardClass}`}>
+        <div>
+          <h3 className="text-sm font-extrabold text-[#302637] dark:text-[#F8F5FA]">
+            {t.updateTitle}
+          </h3>
+          <p className="mt-1 text-[11px] text-[#746D78] dark:text-[#C1B5CA]">
+            {t.updateDescription}
+          </p>
+          <p className="mt-1 text-[10px] text-[#837A87] dark:text-[#A297A6]">
+            {t.versionLabel}: {__APP_VERSION__}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={handleCheckForUpdates}
+            disabled={updateBusy}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-gradient-to-r from-[#C34AFD] via-[#D860FD] to-[#FF82F3] px-4 text-xs font-bold text-white shadow-sm transition hover:brightness-105 disabled:cursor-wait disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${updateBusy ? 'animate-spin' : ''}`} />
+            {updateBusy ? t.updateChecking : t.updateButton}
+          </button>
+          <p aria-live="polite" role="status" className="min-w-0 flex-1 text-xs text-[#746D78] dark:text-[#C1B5CA]">
+            {getUpdateStatusMessage()}
+          </p>
+        </div>
+      </section>
     </div>
   );
 
@@ -1984,10 +2444,10 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-5"
       >
         <div className={`w-full max-w-sm rounded-[28px] p-6 space-y-4 ${phoneShellClass} shadow-2xl`}>
-          <h3 className={`font-extrabold text-[#0D3559] dark:text-[#F0F7FF] ${isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'}`}>
+          <h3 className={`font-extrabold text-[#302637] dark:text-[#F8F5FA] ${isUrdu ? 'text-xl leading-[1.8]' : 'text-lg'}`}>
             {t.resetConfirmTitle}
           </h3>
-          <p className={`text-[#5B7088] dark:text-[#9CB7D2] ${isUrdu ? 'text-sm leading-[2]' : 'text-xs leading-relaxed'}`}>
+          <p className={`text-[#746D78] dark:text-[#BFB4C7] ${isUrdu ? 'text-sm leading-[2]' : 'text-xs leading-relaxed'}`}>
             {t.resetConfirmBody}
           </p>
           <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -2029,7 +2489,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
         })}
 
         {savedToast && (
-          <div className="mx-5 mb-2 px-4 py-2 rounded-full bg-[#0D3559] dark:bg-[#00B2DC] text-white dark:text-[#041524] text-xs font-bold text-center shadow-lg">
+          <div className="mx-5 mb-2 px-4 py-2 rounded-full bg-[#302637] dark:bg-[#D860FD] text-white dark:text-[#041524] text-xs font-bold text-center shadow-lg">
             {savedToast}
           </div>
         )}
@@ -2064,7 +2524,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
     const page = desktopPageMeta[desktopRoute];
 
     return (
-      <div className="hidden h-screen min-w-[1024px] overflow-hidden bg-[#F7F9FC] lg:flex dark:bg-[#071321]">
+      <div className="hidden h-screen min-w-[1024px] overflow-hidden bg-[#F7F9FC] lg:flex dark:bg-[#141018]">
         <Sidebar
           language={language}
           activeRoute={desktopRoute}
@@ -2077,9 +2537,11 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           summaries={summaries}
           onSelectDay={onSelectDay}
           onSelectStep={setExpandedStepId}
+          profileName={activeProfile.name}
+          profileAvatarDataUrl={activeProfile.avatarDataUrl}
         />
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-[#F7F9FC] dark:bg-[#071321]">
-          <header className="sticky top-0 z-20 flex min-h-[76px] shrink-0 items-center justify-between gap-5 border-b border-slate-200/80 bg-white/90 px-6 py-3 backdrop-blur-md dark:border-slate-700 dark:bg-[#0D1C2C]/95 xl:px-9">
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-[#F7F9FC] dark:bg-[#141018]">
+          <header className="sticky top-0 z-20 flex min-h-[76px] shrink-0 items-center justify-between gap-5 border-b border-slate-200/80 bg-white/90 px-6 py-3 backdrop-blur-md dark:border-slate-700 dark:bg-[#211A26]/95 xl:px-9">
             <div className="min-w-0">
               <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 {page.title}

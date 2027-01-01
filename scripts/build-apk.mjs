@@ -114,6 +114,23 @@ function ensureLocalProperties(sdkPath) {
   fs.writeFileSync(localPropsPath, `sdk.dir=${escaped}\n`, 'utf8');
 }
 
+function hasAndroidReleaseSigning(buildEnv) {
+  const environmentKeys = [
+    'KEYSTORE_FILE',
+    'KEYSTORE_PASSWORD',
+    'KEY_ALIAS',
+    'KEY_PASSWORD',
+  ];
+  if (environmentKeys.every((key) => Boolean(buildEnv[key]))) return true;
+
+  const propertiesPath = path.join(androidDir, 'keystore.properties');
+  if (!fs.existsSync(propertiesPath)) return false;
+  const contents = fs.readFileSync(propertiesPath, 'utf8');
+  return ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].every((key) =>
+    new RegExp(`^\\s*${key}\\s*=\\s*\\S+`, 'm').test(contents),
+  );
+}
+
 function patchCapacitorAndroidGradle() {
   const capGradlePath = path.join(
     rootDir,
@@ -513,6 +530,13 @@ async function main() {
     if (fs.existsSync(gradlewPath)) {
       fs.chmodSync(gradlewPath, 0o755);
     }
+  }
+
+  if (variantArg === 'release' && !hasAndroidReleaseSigning(buildEnv)) {
+    console.error(
+      '[Life Lines] A signed release APK requires android/keystore.properties or KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD environment variables.',
+    );
+    process.exit(1);
   }
 
   const gradleTask = variantArg === 'debug' ? 'assembleDebug' : 'assembleRelease';

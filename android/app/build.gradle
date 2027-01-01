@@ -6,34 +6,14 @@ def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
-
-android {
-    namespace = "com.lifelines.app"
-    compileSdk = rootProject.ext.compileSdkVersion
-    defaultConfig {
-        applicationId "com.lifelines.app"
-        minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        aaptOptions {
-             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
-             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
-            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
-        }
-    }
-    buildTypes {
-        release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        }
-    }
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_21
-        targetCompatibility JavaVersion.VERSION_21
-    }
+def packageMetadata = new groovy.json.JsonSlurper().parse(file('../../package.json'))
+def appVersion = packageMetadata.version
+def versionParts = appVersion.tokenize('.').collect { Integer.parseInt(it) }
+if (versionParts.size() != 3 || versionParts.any { it < 0 || it > 999 }) {
+    throw new GradleException('package.json version must be MAJOR.MINOR.PATCH with each part from 0 to 999.')
 }
+def appVersionCode =
+    versionParts[0] * 1000000 + versionParts[1] * 1000 + versionParts[2]
 
 def keystorePropsFile = rootProject.file('keystore.properties')
 def keystoreFilePath = System.getenv('KEYSTORE_FILE')
@@ -50,16 +30,48 @@ if (keystorePropsFile.exists()) {
     keyPasswordValue = props['keyPassword'] ?: keyPasswordValue
 }
 
-if (keystoreFilePath && keystorePassword && keyAliasValue && keyPasswordValue) {
-    android.signingConfigs {
-        release {
-            storeFile file(keystoreFilePath)
-            storePassword keystorePassword
-            keyAlias keyAliasValue
-            keyPassword keyPasswordValue
+def hasReleaseSigning =
+    keystoreFilePath && keystorePassword && keyAliasValue && keyPasswordValue
+
+android {
+    namespace = "com.lifelines.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.lifelines.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode appVersionCode
+        versionName appVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    android.buildTypes.release.signingConfig = android.signingConfigs.release
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(keystoreFilePath)
+                storePassword keystorePassword
+                keyAlias keyAliasValue
+                keyPassword keyPasswordValue
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
 }
 
 dependencies {

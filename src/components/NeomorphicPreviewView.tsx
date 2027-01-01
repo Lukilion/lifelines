@@ -139,7 +139,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
     dockName: string
   ) => (
     <div
-      className="mt-auto px-4 pt-3 pb-4 rounded-b-[34px] bg-gradient-to-b from-[#EDF2F8] via-[#E4EBF4] to-[#D7E1EE] shadow-[inset_0_2px_6px_rgba(255,255,255,0.9)] flex items-center justify-between"
+      className="mt-auto px-4 pt-3 pb-4 rounded-b-[34px] bg-gradient-to-b from-[#F5F1F7] via-[#F0EBF3] to-[#EAE4ED] shadow-[inset_0_2px_6px_rgba(255,255,255,0.9)] flex items-center justify-between"
       role="tablist"
       aria-label={dockName}
     >
@@ -165,10 +165,10 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
               aria-selected={isActive}
               aria-label={item.label}
               onClick={() => onSelect(item.id)}
-              className={`w-12 h-12 rounded-full flex items-center justify-center bg-gradient-to-br from-[#00E1F5] via-[#00B2DC] to-[#0082C8] text-white transition-transform duration-150 active:scale-95 ${
+              className={`w-12 h-12 rounded-full flex items-center justify-center bg-gradient-to-br from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white transition-transform duration-150 active:scale-95 ${
                 isActive
-                  ? 'shadow-[0_6px_16px_rgba(0,168,214,0.45),inset_0_2px_4px_rgba(255,255,255,0.45)] ring-4 ring-white/70'
-                  : 'shadow-[0_4px_12px_rgba(0,145,200,0.3)] opacity-90 hover:opacity-100'
+                  ? 'shadow-[0_6px_16px_rgba(142,64,179,0.26),inset_0_2px_4px_rgba(255,255,255,0.45)] ring-4 ring-white/70'
+                  : 'shadow-[0_4px_12px_rgba(142,64,179,0.2)] opacity-90 hover:opacity-100'
               }`}
             >
               <Icon className="w-5 h-5" />
@@ -186,8 +186,8 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
             onClick={() => onSelect(item.id)}
             className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-150 ${
               isActive
-                ? 'bg-white/80 text-[#0088CC] shadow-[inset_2px_2px_5px_#C5D2E0,inset_-2px_-2px_5px_#FFFFFF]'
-                : 'text-[#00A5D4] hover:text-[#007BB8]'
+                ? 'bg-white/80 text-[#C34AFD] shadow-[inset_2px_2px_5px_#C5D2E0,inset_-2px_-2px_5px_#FFFFFF]'
+                : 'text-[#D860FD] hover:text-[#7223A0]'
             }`}
           >
             <Icon className="w-5 h-5" />
@@ -200,7 +200,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
   const renderStepGlyph = (stepId: number, completed: boolean) => {
     if (completed) {
       return (
-        <span className="w-11 h-11 rounded-full bg-gradient-to-br from-[#00E3F5] to-[#0086C9] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,150,210,0.35)] shrink-0">
+        <span className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FF82F3] to-[#C34AFD] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(142,64,179,0.22)] shrink-0">
           <Check className="w-5 h-5 stroke-[2.5]" />
         </span>
       );
@@ -208,19 +208,19 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
 
     const mod = stepId % 3;
     return (
-      <span className="w-11 h-11 rounded-full bg-gradient-to-br from-[#EAF2FA] to-[#D4E2F0] shadow-[3px_3px_7px_#C5D1DF,-3px_-3px_7px_#FFFFFF] flex items-center justify-center shrink-0">
+      <span className="w-11 h-11 rounded-full bg-gradient-to-br from-[#F4EFF7] to-[#EDE7F0] shadow-[3px_3px_7px_#C5D1DF,-3px_-3px_7px_#FFFFFF] flex items-center justify-center shrink-0">
         {mod === 1 && (
-          <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#00E3F5] to-[#0088CC] text-white flex items-center justify-center">
+          <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#FF82F3] to-[#C34AFD] text-white flex items-center justify-center">
             <Droplets className="w-3.5 h-3.5" />
           </span>
         )}
         {mod === 2 && (
-          <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#00D8F0] to-[#0084C7] text-white flex items-center justify-center">
+          <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#E67BFA] to-[#C34AFD] text-white flex items-center justify-center">
             <Pill className="w-3.5 h-3.5" />
           </span>
         )}
         {mod === 0 && (
-          <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#00E0F5] to-[#0090D0] text-white flex items-center justify-center">
+          <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#FF82F3] to-[#C34AFD] text-white flex items-center justify-center">
             <Sparkles className="w-3.5 h-3.5" />
           </span>
         )}
@@ -237,7 +237,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
             Life Lines Neomorphic UI Showcase
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            <span>Pearlescent Soft-UI + Cyan-Cerulean Clinical Theme</span>
+            <span>Pearlescent Soft-UI + Life Lines Purple Gradient</span>
             <span className="mx-2 text-slate-300" aria-hidden="true">
               ·
             </span>
@@ -284,7 +284,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
           <button
             type="button"
             onClick={onOpenStage12Source}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#0088CC] rounded-md hover:bg-[#0070AA] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#C34AFD] rounded-md hover:bg-[#7223A0] transition-colors whitespace-nowrap shrink-0"
           >
             <Code2 className="w-3.5 h-3.5" />
             <span>View Kotlin &amp; Release Code</span>
@@ -292,35 +292,35 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
         </div>
       </div>
 
-      {/* Powder-Blue Clinical Soft-UI Stage hosting the 3-phone triptych */}
-      <div className="rounded-[28px] bg-gradient-to-br from-[#9EC2D6] via-[#B2D0E0] to-[#94BACF] p-5 sm:p-7 lg:p-9 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]">
+      {/* Neutral Soft-UI Stage hosting the 3-phone triptych */}
+      <div className="rounded-[28px] bg-gradient-to-br from-[#F4EFF7] via-[#EEE7F3] to-[#E6DDEB] p-5 sm:p-7 lg:p-9 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-7 items-stretch justify-items-center">
           {/* ==============================================================
               PHONE 1: SPLASH / WELCOME & PLAN LAUNCHER (Left screen motif)
              ============================================================== */}
-          <div className="w-full max-w-[336px] min-h-[650px] rounded-[34px] bg-gradient-to-b from-[#FAFBFD] via-[#EEF2F7] to-[#E3E9F2] shadow-[16px_22px_38px_rgba(44,77,102,0.28),-6px_-6px_18px_rgba(255,255,255,0.45)] flex flex-col overflow-hidden relative">
+          <div className="w-full max-w-[336px] min-h-[650px] rounded-[34px] bg-gradient-to-b from-[#FAFBFD] via-[#EEF2F7] to-[#E9E5EB] shadow-[16px_22px_38px_rgba(54,44,61,0.24),-6px_-6px_18px_rgba(255,255,255,0.45)] flex flex-col overflow-hidden relative">
             {/* Top user/care emblem */}
             <div className="pt-6 pb-2 flex justify-center">
-              <span className="w-9 h-9 rounded-full bg-gradient-to-b from-[#00DFF4] to-[#008ED0] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,150,210,0.25)]">
+              <span className="w-9 h-9 rounded-full bg-gradient-to-b from-[#FF82F3] to-[#C34AFD] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(142,64,179,0.18)]">
                 <User className="w-5 h-5" />
               </span>
             </div>
 
             {/* Bold Dark Navy Brand Title */}
             <div className="text-center px-6 pt-2">
-              <h2 className="text-[22px] leading-tight font-extrabold tracking-wide text-[#0D3559]">
+              <h2 className="text-[22px] leading-tight font-extrabold tracking-wide text-[#302637]">
                 LIFE LINES
               </h2>
-              <p className="text-[20px] leading-tight font-bold tracking-wide text-[#0D3559]">
+              <p className="text-[20px] leading-tight font-bold tracking-wide text-[#302637]">
                 APP
               </p>
             </div>
 
             {/* Central 3D Sculpted Concave-Convex Circular Medallion */}
             <div className="flex-1 flex flex-col items-center justify-center px-6 py-4">
-              <div className="w-44 h-44 rounded-full p-5 bg-gradient-to-br from-[#B8C4D4] via-[#E9EEF5] to-[#FFFFFF] shadow-[12px_14px_26px_rgba(148,165,186,0.55),-10px_-10px_22px_rgba(255,255,255,0.95)] flex items-center justify-center">
-                <div className="w-full h-full rounded-full bg-white p-3.5 shadow-[inset_4px_4px_10px_rgba(166,182,202,0.45)] flex items-center justify-center">
-                  <div className="w-full h-full rounded-full bg-gradient-to-br from-[#00E5F5] via-[#00B2DC] to-[#0080C6] flex items-center justify-center relative shadow-[0_6px_14px_rgba(0,152,210,0.35)]">
+              <div className="w-44 h-44 rounded-full p-5 bg-gradient-to-br from-[#B8C4D4] via-[#F4F0F7] to-[#FFFFFF] shadow-[12px_14px_26px_rgba(132,120,139,0.42),-10px_-10px_22px_rgba(255,255,255,0.95)] flex items-center justify-center">
+                <div className="w-full h-full rounded-full bg-white p-3.5 shadow-[inset_4px_4px_10px_rgba(132,120,139,0.35)] flex items-center justify-center">
+                  <div className="w-full h-full rounded-full bg-gradient-to-br from-[#FF82F3] via-[#D860FD] to-[#C34AFD] flex items-center justify-center relative shadow-[0_6px_14px_rgba(142,64,179,0.22)]">
                     {/* Inner capsule ring matching the reference's iconic split circle emblem */}
                     <div className="w-16 h-16 rounded-full border-[6px] border-white flex items-center justify-center relative">
                       <span className="w-full h-[5px] bg-white rounded-full" />
@@ -329,27 +329,26 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                 </div>
               </div>
 
-              <p className="mt-6 text-center text-xs leading-relaxed text-[#6E7F94] max-w-[230px]">
+              <p className="mt-6 text-center text-xs leading-relaxed text-[#77707B] max-w-[230px]">
                 Offline {plan.durationDays}-day, 9-step daily wellness protocol with exact
                 alarms &amp; symptom tracking.
               </p>
-              <p className="mt-2 text-xs font-mono tabular-nums font-semibold text-[#0D3559]">
+              <p className="mt-2 text-xs font-mono tabular-nums font-semibold text-[#302637]">
                 Day {selectedDay} · {completedIds.size}/{activeSteps.length} Steps Done
               </p>
             </div>
 
-            {/* Bottom Curved Vibrant Cyan-to-Cerulean Wave Drawer */}
-            <div className="mt-2 pt-7 pb-6 px-6 rounded-t-[44px] bg-gradient-to-br from-[#00E5F5] via-[#00B8E2] to-[#0085CA] shadow-[0_-8px_24px_rgba(0,152,210,0.22)] flex flex-col items-center gap-4">
+            <div className="mt-2 pt-7 pb-6 px-6 rounded-t-[44px] bg-gradient-to-br from-[#FAFBFD] via-[#F7F2F9] to-[#EEE8F2] shadow-[0_-8px_24px_rgba(46,37,52,0.12)] flex flex-col items-center gap-4">
               <button
                 type="button"
                 onClick={() => setMiddleDockTab('today')}
-                className="w-full h-12 rounded-full bg-gradient-to-b from-[#FFFFFF] via-[#F1F5FA] to-[#CFD9E6] text-[#0D3559] font-extrabold text-sm tracking-wider shadow-[0_8px_18px_rgba(0,82,135,0.28),inset_0_2px_3px_#FFFFFF] transition-transform duration-150 active:scale-[0.98]"
+                className="w-full h-12 rounded-full bg-gradient-to-r from-[#C34AFD] via-[#D860FD] to-[#FF82F3] text-white font-extrabold text-sm tracking-wider shadow-[0_8px_20px_rgba(142,64,179,0.22)] transition-transform duration-150 active:scale-[0.98]"
               >
                 CONTINUE DAY {selectedDay}
               </button>
 
               <div className="text-center space-y-0.5">
-                <p className="text-[11px] text-white/85">
+                <p className="text-[11px] text-[#746D78]">
                   Switch cycle duration ({plan.durationDays} days active)
                 </p>
                 <button
@@ -357,7 +356,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                   onClick={() =>
                     handleDurationChange(plan.durationDays === 45 ? 50 : 45)
                   }
-                  className="text-xs font-bold text-white hover:underline"
+                  className="text-xs font-bold text-[#7223A0] hover:underline"
                 >
                   Switch to {plan.durationDays === 45 ? '50-Day' : '45-Day'} Plan
                 </button>
@@ -368,27 +367,27 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
           {/* ==============================================================
               PHONE 2: DAILY STEPS LIST (Middle screen motif)
              ============================================================== */}
-          <div className="w-full max-w-[336px] min-h-[650px] rounded-[34px] bg-gradient-to-b from-[#FAFBFD] via-[#EEF2F7] to-[#E2E8F2] shadow-[16px_22px_38px_rgba(44,77,102,0.28),-6px_-6px_18px_rgba(255,255,255,0.45)] flex flex-col overflow-hidden">
-            {/* Top Header + Curved Cyan Arch Ribbon */}
+          <div className="w-full max-w-[336px] min-h-[650px] rounded-[34px] bg-gradient-to-b from-[#FAFBFD] via-[#EEF2F7] to-[#EEE9F2] shadow-[16px_22px_38px_rgba(54,44,61,0.24),-6px_-6px_18px_rgba(255,255,255,0.45)] flex flex-col overflow-hidden">
+            {/* Top Header + subtle lavender arch */}
             <div className="pt-5 pb-3 flex justify-center bg-[#F8FAFD]">
-              <span className="w-9 h-9 rounded-full bg-gradient-to-b from-[#00DFF4] to-[#008ED0] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,150,210,0.25)]">
+              <span className="w-9 h-9 rounded-full bg-gradient-to-b from-[#FF82F3] to-[#C34AFD] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(142,64,179,0.18)]">
                 <User className="w-5 h-5" />
               </span>
             </div>
 
-            <div className="bg-gradient-to-r from-[#00E5F5] via-[#00B4DF] to-[#0082C8] pt-3 rounded-t-[28px] -mt-1">
+            <div className="bg-gradient-to-r from-[#F5EFF8] via-[#F2EBF5] to-[#ECE4EF] pt-3 rounded-t-[28px] -mt-1">
               <div className="bg-gradient-to-b from-[#FAFBFD] to-[#EEF2F8] rounded-t-[28px] px-4 pt-4 pb-2">
                 {/* Recessed Soft-Silver Pill Search Bar */}
-                <div className="relative flex items-center rounded-full bg-gradient-to-b from-[#C7D1DF] via-[#E5EBF3] to-[#F7FAFD] px-4 h-10 shadow-[inset_0_2px_5px_rgba(128,146,170,0.35),0_2px_4px_rgba(255,255,255,0.9)]">
+                <div className="relative flex items-center rounded-full bg-gradient-to-b from-[#C7D1DF] via-[#F1ECF4] to-[#F7FAFD] px-4 h-10 shadow-[inset_0_2px_5px_rgba(128,146,170,0.35),0_2px_4px_rgba(255,255,255,0.9)]">
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search steps or ingredients..."
                     aria-label="Search daily routine steps"
-                    className="w-full bg-transparent text-xs font-medium text-[#0D3559] placeholder:text-[#4F6680] focus:outline-none pr-6"
+                    className="w-full bg-transparent text-xs font-medium text-[#302637] placeholder:text-[#655A6B] focus:outline-none pr-6"
                   />
-                  <Search className="w-4 h-4 text-[#0D3559] absolute right-3.5 pointer-events-none" />
+                  <Search className="w-4 h-4 text-[#302637] absolute right-3.5 pointer-events-none" />
                 </div>
               </div>
             </div>
@@ -414,26 +413,26 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                         }
                         className={`w-full text-left rounded-[22px] px-3.5 py-3 flex items-center gap-3 transition-all duration-150 active:scale-[0.99] ${
                           isDone
-                            ? 'bg-gradient-to-b from-[#DCE5F0] via-[#EBF0F7] to-[#F5F8FC] shadow-[inset_3px_3px_8px_#C2CEDC,inset_-3px_-3px_8px_#FFFFFF]'
-                            : 'bg-gradient-to-b from-[#CFD9E6]/75 via-[#E9EEF6] to-[#FAFBFD] shadow-[5px_7px_14px_rgba(148,165,186,0.45),-4px_-4px_10px_rgba(255,255,255,0.95)]'
+                            ? 'bg-gradient-to-b from-[#EFEAF4] via-[#F3EEF6] to-[#F5F8FC] shadow-[inset_3px_3px_8px_#C2CEDC,inset_-3px_-3px_8px_#FFFFFF]'
+                            : 'bg-gradient-to-b from-[#CFD9E6]/75 via-[#F4F0F7] to-[#FAFBFD] shadow-[5px_7px_14px_rgba(132,120,139,0.35),-4px_-4px_10px_rgba(255,255,255,0.95)]'
                         }`}
                       >
                         {renderStepGlyph(step.stepId, isDone)}
 
                         <div className="min-w-0 flex-1">
                           <p
-                            className={`text-sm font-bold text-[#0D3559] truncate ${
+                            className={`text-sm font-bold text-[#302637] truncate ${
                               isDone ? 'line-through opacity-70' : ''
                             }`}
                           >
                             {step.title}
                           </p>
-                          <p className="text-[11px] text-[#5B7088] truncate mt-0.5">
+                          <p className="text-[11px] text-[#746D78] truncate mt-0.5">
                             {subText}
                           </p>
                         </div>
 
-                        <span className="text-sm font-extrabold font-mono tabular-nums text-[#0D3559] shrink-0">
+                        <span className="text-sm font-extrabold font-mono tabular-nums text-[#302637] shrink-0">
                           {effectiveTime}
                         </span>
                       </button>
@@ -441,7 +440,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                   })}
 
                   {filteredSteps.length === 0 && (
-                    <div className="rounded-[22px] p-5 text-center bg-white/70 text-xs text-[#5B7088]">
+                    <div className="rounded-[22px] p-5 text-center bg-white/70 text-xs text-[#746D78]">
                       No steps match “{searchQuery}”.
                     </div>
                   )}
@@ -450,7 +449,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
 
               {(middleDockTab === 'history' || middleDockTab === 'stats') && (
                 <div className="space-y-2.5">
-                  <p className="text-xs font-bold text-[#0D3559] px-1">
+                  <p className="text-xs font-bold text-[#302637] px-1">
                     Day-by-Day Adherence
                   </p>
                   {recentSummaries.map((item) => {
@@ -465,20 +464,20 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                           onSelectDay(item.dayNumber);
                           setMiddleDockTab('today');
                         }}
-                        className="w-full text-left rounded-[22px] px-4 py-3 flex items-center justify-between bg-gradient-to-b from-[#CFD9E6]/75 via-[#E9EEF6] to-[#FAFBFD] shadow-[5px_7px_14px_rgba(148,165,186,0.45),-4px_-4px_10px_rgba(255,255,255,0.95)]"
+                        className="w-full text-left rounded-[22px] px-4 py-3 flex items-center justify-between bg-gradient-to-b from-[#CFD9E6]/75 via-[#F4F0F7] to-[#FAFBFD] shadow-[5px_7px_14px_rgba(132,120,139,0.35),-4px_-4px_10px_rgba(255,255,255,0.95)]"
                       >
                         <div>
-                          <p className="text-sm font-bold text-[#0D3559]">
+                          <p className="text-sm font-bold text-[#302637]">
                             Day {item.dayNumber}
                           </p>
-                          <p className="text-[11px] text-[#5B7088]">
+                          <p className="text-[11px] text-[#746D78]">
                             {item.completedCount}/{item.totalStepsCount} completed ·{' '}
                             {item.symptomLog
                               ? `Pain ${item.symptomLog.painScore}/10`
                               : 'No pain log'}
                           </p>
                         </div>
-                        <span className="text-sm font-extrabold font-mono tabular-nums text-[#0086C9]">
+                        <span className="text-sm font-extrabold font-mono tabular-nums text-[#C34AFD]">
                           {pct}%
                         </span>
                       </button>
@@ -489,10 +488,10 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
 
               {(middleDockTab === 'alarms' || middleDockTab === 'settings') && (
                 <div className="space-y-3 pt-1">
-                  <div className="rounded-[22px] p-4 bg-gradient-to-b from-[#CFD9E6]/75 via-[#E9EEF6] to-[#FAFBFD] shadow-[5px_7px_14px_rgba(148,165,186,0.45),-4px_-4px_10px_rgba(255,255,255,0.95)] flex items-center justify-between gap-3">
+                  <div className="rounded-[22px] p-4 bg-gradient-to-b from-[#CFD9E6]/75 via-[#F4F0F7] to-[#FAFBFD] shadow-[5px_7px_14px_rgba(132,120,139,0.35),-4px_-4px_10px_rgba(255,255,255,0.95)] flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-bold text-[#0D3559]">Exact Step Alarms</p>
-                      <p className="text-[11px] text-[#5B7088]">
+                      <p className="text-sm font-bold text-[#302637]">Exact Step Alarms</p>
+                      <p className="text-[11px] text-[#746D78]">
                         {alarmsEnabled
                           ? '9 daily alarms active via AlarmManager'
                           : 'Reminders paused'}
@@ -503,18 +502,18 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                       onClick={() => setAlarmsEnabled((v) => !v)}
                       className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                         alarmsEnabled
-                          ? 'bg-gradient-to-r from-[#00D8F0] to-[#0086C9] text-white'
-                          : 'bg-[#D5DFEB] text-[#0D3559]'
+                          ? 'bg-gradient-to-r from-[#E67BFA] to-[#C34AFD] text-white'
+                          : 'bg-[#D5DFEB] text-[#302637]'
                       }`}
                     >
                       {alarmsEnabled ? 'ON' : 'OFF'}
                     </button>
                   </div>
 
-                  <div className="rounded-[22px] p-4 bg-gradient-to-b from-[#CFD9E6]/75 via-[#E9EEF6] to-[#FAFBFD] shadow-[5px_7px_14px_rgba(148,165,186,0.45),-4px_-4px_10px_rgba(255,255,255,0.95)] flex items-center justify-between gap-3">
+                  <div className="rounded-[22px] p-4 bg-gradient-to-b from-[#CFD9E6]/75 via-[#F4F0F7] to-[#FAFBFD] shadow-[5px_7px_14px_rgba(132,120,139,0.35),-4px_-4px_10px_rgba(255,255,255,0.95)] flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-bold text-[#0D3559]">CalendarContract Sync</p>
-                      <p className="text-[11px] text-[#5B7088]">
+                      <p className="text-sm font-bold text-[#302637]">CalendarContract Sync</p>
+                      <p className="text-[11px] text-[#746D78]">
                         {calendarEnabled
                           ? 'READ/WRITE_CALENDAR synced'
                           : 'Local Room storage only'}
@@ -525,8 +524,8 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                       onClick={() => setCalendarEnabled((v) => !v)}
                       className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                         calendarEnabled
-                          ? 'bg-gradient-to-r from-[#00D8F0] to-[#0086C9] text-white'
-                          : 'bg-[#D5DFEB] text-[#0D3559]'
+                          ? 'bg-gradient-to-r from-[#E67BFA] to-[#C34AFD] text-white'
+                          : 'bg-[#D5DFEB] text-[#302637]'
                       }`}
                     >
                       {calendarEnabled ? 'ON' : 'OFF'}
@@ -546,45 +545,45 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
           {/* ==============================================================
               PHONE 3: CARE PROFILE, ACCORDIONS & QUICK ACTIONS (Right screen motif)
              ============================================================== */}
-          <div className="w-full max-w-[336px] min-h-[650px] rounded-[34px] bg-gradient-to-b from-[#FAFBFD] via-[#EEF2F7] to-[#E2E8F2] shadow-[16px_22px_38px_rgba(44,77,102,0.28),-6px_-6px_18px_rgba(255,255,255,0.45)] flex flex-col overflow-hidden">
-            {/* Top Header + Curved Cyan Arch Ribbon */}
+          <div className="w-full max-w-[336px] min-h-[650px] rounded-[34px] bg-gradient-to-b from-[#FAFBFD] via-[#EEF2F7] to-[#EEE9F2] shadow-[16px_22px_38px_rgba(54,44,61,0.24),-6px_-6px_18px_rgba(255,255,255,0.45)] flex flex-col overflow-hidden">
+            {/* Top Header + subtle lavender arch */}
             <div className="pt-5 pb-3 flex justify-center bg-[#F8FAFD]">
-              <span className="w-9 h-9 rounded-full bg-gradient-to-b from-[#00DFF4] to-[#008ED0] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,150,210,0.25)]">
+              <span className="w-9 h-9 rounded-full bg-gradient-to-b from-[#FF82F3] to-[#C34AFD] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(142,64,179,0.18)]">
                 <User className="w-5 h-5" />
               </span>
             </div>
 
-            <div className="bg-gradient-to-r from-[#00E5F5] via-[#00B4DF] to-[#0082C8] pt-3 rounded-t-[28px] -mt-1">
+            <div className="bg-gradient-to-r from-[#F5EFF8] via-[#F2EBF5] to-[#ECE4EF] pt-3 rounded-t-[28px] -mt-1">
               <div className="bg-gradient-to-b from-[#FAFBFD] to-[#EEF2F8] rounded-t-[28px] px-5 pt-4 pb-2 relative">
-                {/* Top-right floating cyan menu button matching reference */}
+                {/* Top-right floating branded menu button */}
                 <button
                   type="button"
                   onClick={() =>
                     setOpenAccordion(openAccordion === 'plan' ? 'symptom' : 'plan')
                   }
                   aria-label="Toggle care profile sections"
-                  className="w-8 h-8 rounded-full bg-gradient-to-br from-[#00DFF4] to-[#0088CC] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,145,205,0.35)] absolute right-4 top-4"
+                  className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF82F3] to-[#C34AFD] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(142,64,179,0.22)] absolute right-4 top-4"
                 >
                   <Menu className="w-4 h-4" />
                 </button>
 
                 {/* Sculpted Circular Medallion */}
                 <div className="flex flex-col items-center">
-                  <div className="w-24 h-24 rounded-full p-2.5 bg-gradient-to-br from-[#B8C4D4] via-[#E9EEF5] to-[#FFFFFF] shadow-[8px_10px_18px_rgba(148,165,186,0.5),-6px_-6px_14px_rgba(255,255,255,0.95)] flex items-center justify-center">
-                    <div className="w-full h-full rounded-full bg-white flex items-center justify-center shadow-[inset_2px_2px_6px_rgba(166,182,202,0.4)]">
-                      <HeartPulse className="w-10 h-10 text-[#00A8D6]" />
+                  <div className="w-24 h-24 rounded-full p-2.5 bg-gradient-to-br from-[#B8C4D4] via-[#F4F0F7] to-[#FFFFFF] shadow-[8px_10px_18px_rgba(132,120,139,0.38),-6px_-6px_14px_rgba(255,255,255,0.95)] flex items-center justify-center">
+                    <div className="w-full h-full rounded-full bg-white flex items-center justify-center shadow-[inset_2px_2px_6px_rgba(132,120,139,0.32)]">
+                      <HeartPulse className="w-10 h-10 text-[#D860FD]" />
                     </div>
                   </div>
 
-                  <h3 className="mt-3 text-base font-extrabold text-[#0D3559]">
+                  <h3 className="mt-3 text-base font-extrabold text-[#302637]">
                     Day {selectedDay} · Life Lines
                   </h3>
-                  <p className="text-xs font-medium text-[#3D5570]">
+                  <p className="text-xs font-medium text-[#5D5362]">
                     Pain Score {symptomLog ? `${symptomLog.painScore}/10` : 'Unlogged'} ·{' '}
                     {plan.durationDays}-Day Cycle
                   </p>
-                  <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#5B7088]">
-                    <MapPin className="w-3 h-3 text-[#00B2DC]" />
+                  <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#746D78]">
+                    <MapPin className="w-3 h-3 text-[#D860FD]" />
                     <span>Offline Room DB · Start {plan.startDate}</span>
                   </p>
                 </div>
@@ -600,13 +599,13 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                   onClick={() =>
                     setOpenAccordion(openAccordion === 'plan' ? null : 'plan')
                   }
-                  className="w-full h-11 rounded-full px-4 bg-gradient-to-b from-[#C7D1DF] via-[#E6ECF4] to-[#F9FBFD] shadow-[inset_0_2px_5px_rgba(128,146,170,0.32),0_3px_8px_rgba(255,255,255,0.9)] flex items-center justify-between text-xs font-bold text-[#0D3559]"
+                  className="w-full h-11 rounded-full px-4 bg-gradient-to-b from-[#C7D1DF] via-[#F1ECF4] to-[#F9FBFD] shadow-[inset_0_2px_5px_rgba(128,146,170,0.32),0_3px_8px_rgba(255,255,255,0.9)] flex items-center justify-between text-xs font-bold text-[#302637]"
                 >
                   <span>Cycle Plan ({plan.durationDays} Days)</span>
                   {openAccordion === 'plan' ? (
-                    <ChevronUp className="w-4 h-4 text-[#0D3559]" />
+                    <ChevronUp className="w-4 h-4 text-[#302637]" />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-[#0D3559]" />
+                    <ChevronDown className="w-4 h-4 text-[#302637]" />
                   )}
                 </button>
 
@@ -620,8 +619,8 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                           onClick={() => handleDurationChange(days)}
                           className={`h-9 rounded-full text-xs font-bold transition-all ${
                             plan.durationDays === days
-                              ? 'bg-gradient-to-r from-[#00D8F0] to-[#0086C9] text-white shadow-sm'
-                              : 'bg-[#E8EEF6] text-[#0D3559]'
+                              ? 'bg-gradient-to-r from-[#E67BFA] to-[#C34AFD] text-white shadow-sm'
+                              : 'bg-[#F3EFF6] text-[#302637]'
                           }`}
                         >
                           {days} Days
@@ -633,11 +632,11 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                         type="button"
                         onClick={() => onSelectDay(Math.max(1, selectedDay - 1))}
                         disabled={selectedDay <= 1}
-                        className="px-3 py-1 rounded-full bg-[#E8EEF6] text-[11px] font-bold text-[#0D3559] disabled:opacity-40"
+                        className="px-3 py-1 rounded-full bg-[#F3EFF6] text-[11px] font-bold text-[#302637] disabled:opacity-40"
                       >
                         Prev Day
                       </button>
-                      <span className="text-[11px] font-mono font-bold text-[#0D3559]">
+                      <span className="text-[11px] font-mono font-bold text-[#302637]">
                         Day {selectedDay}
                       </span>
                       <button
@@ -646,7 +645,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                           onSelectDay(Math.min(plan.durationDays, selectedDay + 1))
                         }
                         disabled={selectedDay >= plan.durationDays}
-                        className="px-3 py-1 rounded-full bg-[#E8EEF6] text-[11px] font-bold text-[#0D3559] disabled:opacity-40"
+                        className="px-3 py-1 rounded-full bg-[#F3EFF6] text-[11px] font-bold text-[#302637] disabled:opacity-40"
                       >
                         Next Day
                       </button>
@@ -662,13 +661,13 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                   onClick={() =>
                     setOpenAccordion(openAccordion === 'symptom' ? null : 'symptom')
                   }
-                  className="w-full h-11 rounded-full px-4 bg-gradient-to-b from-[#C7D1DF] via-[#E6ECF4] to-[#F9FBFD] shadow-[inset_0_2px_5px_rgba(128,146,170,0.32),0_3px_8px_rgba(255,255,255,0.9)] flex items-center justify-between text-xs font-bold text-[#0D3559]"
+                  className="w-full h-11 rounded-full px-4 bg-gradient-to-b from-[#C7D1DF] via-[#F1ECF4] to-[#F9FBFD] shadow-[inset_0_2px_5px_rgba(128,146,170,0.32),0_3px_8px_rgba(255,255,255,0.9)] flex items-center justify-between text-xs font-bold text-[#302637]"
                 >
                   <span>Daily Pain Score ({painScore}/10)</span>
                   {openAccordion === 'symptom' ? (
-                    <ChevronUp className="w-4 h-4 text-[#0D3559]" />
+                    <ChevronUp className="w-4 h-4 text-[#302637]" />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-[#0D3559]" />
+                    <ChevronDown className="w-4 h-4 text-[#302637]" />
                   )}
                 </button>
 
@@ -682,8 +681,8 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                           onClick={() => setPainScore(score)}
                           className={`h-8 rounded-full text-xs font-mono font-bold transition-all ${
                             painScore === score
-                              ? 'bg-gradient-to-br from-[#00DFF4] to-[#0082C8] text-white shadow-sm'
-                              : 'bg-[#E6EDF5] text-[#0D3559]'
+                              ? 'bg-gradient-to-br from-[#FF82F3] to-[#C34AFD] text-white shadow-sm'
+                              : 'bg-[#E6EDF5] text-[#302637]'
                           }`}
                         >
                           {score}
@@ -696,12 +695,12 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Add symptom note..."
                       aria-label="Symptom notes"
-                      className="w-full h-9 rounded-full px-3 text-xs text-[#0D3559] bg-[#EEF3F9] shadow-[inset_1px_2px_4px_#CBD6E3] focus:outline-none"
+                      className="w-full h-9 rounded-full px-3 text-xs text-[#302637] bg-[#F5F1F7] shadow-[inset_1px_2px_4px_#CBD6E3] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleSaveSymptom}
-                      className="w-full h-9 rounded-full bg-gradient-to-r from-[#00D8F0] to-[#0084C7] text-white text-xs font-bold shadow-[0_4px_10px_rgba(0,138,205,0.3)]"
+                      className="w-full h-9 rounded-full bg-gradient-to-r from-[#E67BFA] to-[#C34AFD] text-white text-xs font-bold shadow-[0_4px_10px_rgba(142,64,179,0.2)]"
                     >
                       Save Check-In
                     </button>
@@ -710,7 +709,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
               </div>
 
               {feedbackBanner && (
-                <p className="text-[11px] font-semibold text-center text-[#007BB8]">
+                <p className="text-[11px] font-semibold text-center text-[#7223A0]">
                   {feedbackBanner}
                 </p>
               )}
@@ -758,12 +757,12 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
                       onClick={action.onClick}
                       className="flex flex-col items-center gap-1.5 group"
                     >
-                      <span className="w-16 h-16 rounded-full p-2 bg-gradient-to-br from-[#C8D3E1] via-[#EDF2F8] to-[#FFFFFF] shadow-[6px_8px_14px_rgba(148,165,186,0.5),-5px_-5px_12px_rgba(255,255,255,0.95)] flex items-center justify-center transition-transform duration-150 group-active:scale-95">
-                        <span className="w-full h-full rounded-full bg-gradient-to-br from-[#00E3F5] via-[#00B2DC] to-[#0082C8] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,150,210,0.35)]">
+                      <span className="w-16 h-16 rounded-full p-2 bg-gradient-to-br from-[#C8D3E1] via-[#F5F1F7] to-[#FFFFFF] shadow-[6px_8px_14px_rgba(132,120,139,0.38),-5px_-5px_12px_rgba(255,255,255,0.95)] flex items-center justify-center transition-transform duration-150 group-active:scale-95">
+                        <span className="w-full h-full rounded-full bg-gradient-to-br from-[#FF82F3] via-[#D860FD] to-[#C34AFD] text-white flex items-center justify-center shadow-[0_4px_10px_rgba(142,64,179,0.22)]">
                           <ActionIcon className="w-5 h-5" />
                         </span>
                       </span>
-                      <span className="text-[11px] font-bold text-[#0D3559] whitespace-nowrap">
+                      <span className="text-[11px] font-bold text-[#302637] whitespace-nowrap">
                         {action.label}
                       </span>
                     </button>
@@ -798,7 +797,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
               Jetpack Compose Theme &amp; Stage 12 Release Parity
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              This exact cyan-cerulean + pearlescent silver neomorphic palette is encoded in{' '}
+              This exact Life Lines purple-gradient + pearlescent neutral palette is encoded in{' '}
               <span className="font-mono text-slate-700">ui/theme/Color.kt</span> and{' '}
               <span className="font-mono text-slate-700">ui/theme/NeomorphicSurface.kt</span>{' '}
               inside the signed Stage 12 Android bundle.
@@ -809,7 +808,7 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
             onClick={onOpenStage12Source}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
           >
-            <Info className="w-3.5 h-3.5 text-[#0088CC]" />
+            <Info className="w-3.5 h-3.5 text-[#C34AFD]" />
             <span>Inspect Compose Theme &amp; ProGuard</span>
           </button>
         </div>
@@ -818,24 +817,24 @@ export const NeomorphicPreviewView: React.FC<NeomorphicPreviewViewProps> = ({
           <div className="space-y-1">
             <p className="text-xs font-medium text-slate-500">Primary Gradient</p>
             <div className="flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-gradient-to-br from-[#00E5F5] to-[#0082C8] shrink-0" />
-              <span className="text-xs font-mono text-slate-900">#00E5F5 → #0082C8</span>
+              <span className="w-5 h-5 rounded-full bg-gradient-to-br from-[#FF82F3] to-[#C34AFD] shrink-0" />
+              <span className="text-xs font-mono text-slate-900">#FF82F3 → #C34AFD</span>
             </div>
           </div>
 
           <div className="space-y-1">
             <p className="text-xs font-medium text-slate-500">Pearlescent Surface</p>
             <div className="flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-gradient-to-b from-[#FAFBFD] to-[#DCE4F0] border border-slate-200 shrink-0" />
-              <span className="text-xs font-mono text-slate-900">#FAFBFD → #DCE4F0</span>
+              <span className="w-5 h-5 rounded-full bg-gradient-to-b from-[#FAFBFD] to-[#EEE8F2] border border-slate-200 shrink-0" />
+              <span className="text-xs font-mono text-slate-900">#FAFBFD → #EEE8F2</span>
             </div>
           </div>
 
           <div className="space-y-1">
             <p className="text-xs font-medium text-slate-500">Clinical Navy Ink</p>
             <div className="flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-[#0D3559] shrink-0" />
-              <span className="text-xs font-mono text-slate-900">#0D3559 / #5B7088</span>
+              <span className="w-5 h-5 rounded-full bg-[#302637] shrink-0" />
+              <span className="text-xs font-mono text-slate-900">#302637 / #746D78</span>
             </div>
           </div>
 

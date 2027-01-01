@@ -112,6 +112,43 @@ export interface UIStrings {
   darkMode: string;
   remindersLabel: string;
   remindersDesc: (days: number) => string;
+  notificationStepBody: (step: number, title: string, day: number) => string;
+  toastReminderPermissionDenied: string;
+  toastReminderSetupFailed: string;
+  profilesTitle: string;
+  profilesDescription: string;
+  profileNameLabel: string;
+  profileNamePlaceholder: string;
+  profileSaveName: string;
+  profileAvatarLabel: string;
+  profileChangeAvatar: string;
+  profileNewUserLabel: string;
+  profileAddUser: string;
+  profileSwitch: string;
+  profileActive: string;
+  profileDelete: string;
+  profileDeleteConfirm: (name: string) => string;
+  profileNameRequired: string;
+  profileSaved: string;
+  profileSaveFailed: string;
+  profileCreated: (name: string) => string;
+  profileDeleted: string;
+  profileAvatarError: string;
+  updateTitle: string;
+  updateDescription: string;
+  updateButton: string;
+  updateChecking: string;
+  updateDownloading: (percent: number | null) => string;
+  updateReady: string;
+  updateInstallerOpened: string;
+  updateInstallPermission: string;
+  updateLatest: (version: string) => string;
+  updateNoRelease: string;
+  updateNoApk: string;
+  updateFailed: string;
+  updateUnavailable: string;
+  updateAvailableLink: (version: string) => string;
+  versionLabel: string;
   calendarExportLabel: string;
   calendarExportDesc: string;
   exportButton: string;
@@ -200,6 +237,45 @@ export const UI_STRINGS: Record<AppLanguage, UIStrings> = {
     darkMode: 'Dark',
     remindersLabel: 'Daily Reminders',
     remindersDesc: (days) => `9 daily step alerts across your ${days}-day plan`,
+    notificationStepBody: (step, title, day) => `Step ${step} · Day ${day}: ${title}`,
+    toastReminderPermissionDenied: 'Allow notifications in Android settings to receive reminders',
+    toastReminderSetupFailed: 'Could not set up Android reminders. Please try again.',
+    profilesTitle: 'Local Profiles',
+    profilesDescription: 'Each profile keeps its own routine and history on this device.',
+    profileNameLabel: 'Display name',
+    profileNamePlaceholder: 'Your name',
+    profileSaveName: 'Save name',
+    profileAvatarLabel: 'Profile picture',
+    profileChangeAvatar: 'Upload picture',
+    profileNewUserLabel: 'Add another user',
+    profileAddUser: 'Add user',
+    profileSwitch: 'Switch',
+    profileActive: 'Active',
+    profileDelete: 'Delete',
+    profileDeleteConfirm: (name) =>
+      `Delete ${name} and its routine history from this device? Export its data first if you need a backup.`,
+    profileNameRequired: 'Enter a name for the profile.',
+    profileSaved: 'Profile saved',
+    profileSaveFailed: 'Could not save this profile. Check available device storage.',
+    profileCreated: (name) => `Profile added: ${name}`,
+    profileDeleted: 'Profile and its local history deleted',
+    profileAvatarError: 'Choose a valid image under 5 MB and try again.',
+    updateTitle: 'App Updates',
+    updateDescription: 'Check GitHub Releases for an update. Installing updates preserves this device’s saved data.',
+    updateButton: 'Check & Update',
+    updateChecking: 'Checking GitHub Releases…',
+    updateDownloading: (percent) =>
+      percent === null ? 'Downloading update…' : `Downloading update (${percent}%)…`,
+    updateReady: 'Update downloaded. The app is restarting to install it.',
+    updateInstallerOpened: 'APK downloaded. Confirm the Android installer to update the app.',
+    updateInstallPermission: 'Allow installs from Life Lines in Android Settings, then check again.',
+    updateLatest: (version) => `You already have the latest version (${version}).`,
+    updateNoRelease: 'No published GitHub Release is available yet.',
+    updateNoApk: 'This release has no signed Android APK asset.',
+    updateFailed: 'Could not check or install the update. Check your connection and try again.',
+    updateUnavailable: 'Updates are available in the installed desktop or Android app.',
+    updateAvailableLink: (version) => `Version ${version} is available. Opening its GitHub Release…`,
+    versionLabel: 'Installed version',
     calendarExportLabel: 'Export to Calendar',
     calendarExportDesc: 'Download .ics schedule for your phone or PC',
     exportButton: 'Export',
@@ -286,6 +362,45 @@ export const UI_STRINGS: Record<AppLanguage, UIStrings> = {
     darkMode: 'تاریک',
     remindersLabel: 'روزانہ یاددہانی',
     remindersDesc: (days) => `${days} دن کے پلان کے ۹ روزانہ اوقات`,
+    notificationStepBody: (step, title, day) => `مرحلہ ${step}، دن ${day}: ${title}`,
+    toastReminderPermissionDenied: 'یاددہانی کے لیے Android سیٹنگز میں نوٹیفکیشن کی اجازت دیں',
+    toastReminderSetupFailed: 'Android یاددہانی سیٹ نہیں ہو سکی۔ دوبارہ کوشش کریں۔',
+    profilesTitle: 'مقامی پروفائلز',
+    profilesDescription: 'ہر پروفائل کا معمول اور ریکارڈ اسی ڈیوائس میں الگ محفوظ ہوگا۔',
+    profileNameLabel: 'دکھانے کا نام',
+    profileNamePlaceholder: 'اپنا نام لکھیں',
+    profileSaveName: 'نام محفوظ کریں',
+    profileAvatarLabel: 'پروفائل تصویر',
+    profileChangeAvatar: 'تصویر اپ لوڈ کریں',
+    profileNewUserLabel: 'نیا صارف شامل کریں',
+    profileAddUser: 'صارف شامل کریں',
+    profileSwitch: 'تبدیل کریں',
+    profileActive: 'فعال',
+    profileDelete: 'حذف کریں',
+    profileDeleteConfirm: (name) =>
+      `${name} اور اس کا ریکارڈ اس ڈیوائس سے حذف کریں؟ پہلے بیک اپ برآمد کر لیں۔`,
+    profileNameRequired: 'پروفائل کا نام درج کریں۔',
+    profileSaved: 'پروفائل محفوظ ہو گیا',
+    profileSaveFailed: 'پروفائل محفوظ نہیں ہو سکا۔ ڈیوائس کی دستیاب جگہ چیک کریں۔',
+    profileCreated: (name) => `پروفائل شامل ہو گیا: ${name}`,
+    profileDeleted: 'پروفائل اور اس کا مقامی ریکارڈ حذف ہو گیا',
+    profileAvatarError: '۵ MB سے چھوٹی درست تصویر منتخب کریں اور دوبارہ کوشش کریں۔',
+    updateTitle: 'ایپ اپ ڈیٹس',
+    updateDescription: 'GitHub Releases میں اپ ڈیٹ دیکھیں۔ اپ ڈیٹ کے بعد اسی ڈیوائس کا محفوظ ڈیٹا برقرار رہے گا۔',
+    updateButton: 'اپ ڈیٹ دیکھیں',
+    updateChecking: 'GitHub Releases چیک ہو رہی ہیں…',
+    updateDownloading: (percent) =>
+      percent === null ? 'اپ ڈیٹ ڈاؤن لوڈ ہو رہی ہے…' : `اپ ڈیٹ ڈاؤن لوڈ ہو رہی ہے (${percent}%)…`,
+    updateReady: 'اپ ڈیٹ ڈاؤن لوڈ ہو گئی۔ انسٹال کرنے کے لیے ایپ دوبارہ شروع ہو رہی ہے۔',
+    updateInstallerOpened: 'APK ڈاؤن لوڈ ہو گئی۔ ایپ اپ ڈیٹ کرنے کے لیے Android انسٹالر کی تصدیق کریں۔',
+    updateInstallPermission: 'Android سیٹنگز میں Life Lines سے انسٹال کی اجازت دیں، پھر دوبارہ چیک کریں۔',
+    updateLatest: (version) => `آپ کے پاس تازہ ترین ورژن (${version}) ہے۔`,
+    updateNoRelease: 'ابھی کوئی شائع شدہ GitHub Release دستیاب نہیں۔',
+    updateNoApk: 'اس ریلیز میں دستخط شدہ Android APK موجود نہیں۔',
+    updateFailed: 'اپ ڈیٹ چیک یا انسٹال نہیں ہو سکی۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔',
+    updateUnavailable: 'اپ ڈیٹ نصب شدہ ڈیسک ٹاپ یا Android ایپ میں دستیاب ہے۔',
+    updateAvailableLink: (version) => `ورژن ${version} دستیاب ہے۔ GitHub Release کھولی جا رہی ہے…`,
+    versionLabel: 'نصب شدہ ورژن',
     calendarExportLabel: 'کیلنڈر میں شامل کریں',
     calendarExportDesc: 'فون یا کمپیوٹر کیلنڈر کے لیے فائل ڈاؤن لوڈ کریں',
     exportButton: 'ڈاؤن لوڈ',

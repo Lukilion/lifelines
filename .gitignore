@@ -5,3 +5,7 @@ release-exe
 *.log
 
 release/*.apk
+# Android release signing
+*.jks
+*.keystore
+android/keystore.properties

@@ -14,6 +14,12 @@ const config: CapacitorConfig = {
     captureInput: true,
     webContentsDebuggingEnabled: false,
   },
+  plugins: {
+    LocalNotifications: {
+      smallIcon: 'ic_stat_lifelines',
+      iconColor: '#C34AFD',
+    },
+  },
   ios: {
     backgroundColor: '#EEF2F7',
     contentInset: 'automatic',

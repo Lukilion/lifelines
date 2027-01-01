@@ -19,6 +19,15 @@ import {
 } from './data/routineStore';
 import { createInitialDatabaseState } from './data/seedData';
 import { AppLanguage, AppTheme } from './data/i18n';
+import {
+  createProfile,
+  getProfileDatabaseKey,
+  loadProfileSession,
+  ProfileSession,
+  removeProfileDatabase,
+  saveProfileSession,
+  UserProfile,
+} from './data/profileStore';
 import { LifeLinesApp } from './components/LifeLinesApp';
 
 const PREFS_STORAGE_KEY = 'lifelines_ui_prefs_v1';
@@ -55,17 +64,26 @@ function isNativeCapacitorRuntime(): boolean {
 export default function App() {
   const isNativeMobile = useMemo(() => isNativeCapacitorRuntime(), []);
   const [prefs, setPrefs] = useState<UiPrefs>(() => loadUiPrefs());
-  const [dbState, setDbState] = useState<RoutineDatabaseState>(() => loadDatabaseState());
+  const [profileSession, setProfileSession] = useState<ProfileSession>(() =>
+    loadProfileSession()
+  );
+  const activeProfileId = profileSession.activeProfileId;
+  const activeProfile =
+    profileSession.profiles.find((profile) => profile.id === activeProfileId) ??
+    profileSession.profiles[0];
+  const [dbState, setDbState] = useState<RoutineDatabaseState>(() =>
+    loadDatabaseState(getProfileDatabaseKey(activeProfileId))
+  );
 
   const activePlan = useMemo(() => getActivePlan(dbState), [dbState]);
   const [selectedDay, setSelectedDay] = useState<number>(() =>
-    calculateCurrentDayNumber(getActivePlan(loadDatabaseState()))
+    calculateCurrentDayNumber(getActivePlan(dbState))
   );
 
   // Persist database state
   useEffect(() => {
-    saveDatabaseState(dbState);
-  }, [dbState]);
+    saveDatabaseState(dbState, getProfileDatabaseKey(activeProfileId));
+  }, [activeProfileId, dbState]);
 
   // Persist and apply theme + Urdu RTL / Nastaleeq attributes globally
   useEffect(() => {
@@ -82,7 +100,7 @@ export default function App() {
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      themeMeta.setAttribute('content', prefs.theme === 'dark' ? '#081524' : '#0082C8');
+      themeMeta.setAttribute('content', prefs.theme === 'dark' ? '#100D13' : '#C34AFD');
     }
   }, [prefs]);
 
@@ -175,9 +193,98 @@ export default function App() {
     setSelectedDay(calculateCurrentDayNumber(getActivePlan(importedState)));
   };
 
+  const handleUpdateProfile = (
+    profileId: string,
+    patch: Partial<Pick<UserProfile, 'name' | 'avatarDataUrl'>>
+  ): boolean => {
+    const nextSession = {
+      ...profileSession,
+      profiles: profileSession.profiles.map((profile) =>
+        profile.id === profileId ? { ...profile, ...patch } : profile
+      ),
+    };
+    try {
+      saveProfileSession(nextSession);
+      setProfileSession(nextSession);
+      return true;
+    } catch (error) {
+      console.error('Unable to save profile changes', error);
+      return false;
+    }
+  };
+
+  const handleAddProfile = (name: string): boolean => {
+    const profile = createProfile(name.trim());
+    const nextState = createInitialDatabaseState();
+    const nextSession: ProfileSession = {
+      profiles: [...profileSession.profiles, profile],
+      activeProfileId: profile.id,
+    };
+    try {
+      if (!saveDatabaseState(nextState, getProfileDatabaseKey(profile.id))) return false;
+      saveProfileSession(nextSession);
+      setProfileSession(nextSession);
+      setDbState(nextState);
+      setSelectedDay(calculateCurrentDayNumber(getActivePlan(nextState)));
+      return true;
+    } catch (error) {
+      console.error('Unable to create a profile', error);
+      return false;
+    }
+  };
+
+  const handleSwitchProfile = (profileId: string) => {
+    if (profileId === activeProfileId) return;
+    const nextState = loadDatabaseState(getProfileDatabaseKey(profileId));
+    const nextSession = { ...profileSession, activeProfileId: profileId };
+    try {
+      saveProfileSession(nextSession);
+      setProfileSession(nextSession);
+      setDbState(nextState);
+      setSelectedDay(calculateCurrentDayNumber(getActivePlan(nextState)));
+    } catch (error) {
+      console.error('Unable to switch profiles', error);
+    }
+  };
+
+  const handleDeleteProfile = (profileId: string): boolean => {
+    if (profileSession.profiles.length < 2) return false;
+    const nextProfiles = profileSession.profiles.filter(
+      (profile) => profile.id !== profileId
+    );
+    const nextActiveProfileId =
+      profileSession.activeProfileId === profileId
+        ? nextProfiles[0].id
+        : profileSession.activeProfileId;
+    const nextSession = {
+      profiles: nextProfiles,
+      activeProfileId: nextActiveProfileId,
+    };
+    try {
+      saveProfileSession(nextSession);
+      removeProfileDatabase(profileId);
+      if (profileSession.activeProfileId === profileId) {
+        const nextState = loadDatabaseState(getProfileDatabaseKey(nextActiveProfileId));
+        setDbState(nextState);
+        setSelectedDay(calculateCurrentDayNumber(getActivePlan(nextState)));
+      }
+      setProfileSession(nextSession);
+      return true;
+    } catch (error) {
+      console.error('Unable to delete profile data', error);
+      return false;
+    }
+  };
+
   return (
     <LifeLinesApp
       isNativeMobile={isNativeMobile}
+      profiles={profileSession.profiles}
+      activeProfile={activeProfile}
+      onUpdateProfile={handleUpdateProfile}
+      onAddProfile={handleAddProfile}
+      onSwitchProfile={handleSwitchProfile}
+      onDeleteProfile={handleDeleteProfile}
       language={prefs.language}
       theme={prefs.theme}
       dbState={dbState}

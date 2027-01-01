@@ -61,12 +61,12 @@ function clearLegacyDemoProgress(state: RoutineDatabaseState): RoutineDatabaseSt
   };
 }
 
-export function loadDatabaseState(): RoutineDatabaseState {
+export function loadDatabaseState(storageKey = STORAGE_KEY): RoutineDatabaseState {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) {
       const initialState = createInitialDatabaseState();
-      saveDatabaseState(initialState);
+      saveDatabaseState(initialState, storageKey);
       return initialState;
     }
     const parsed = JSON.parse(raw) as RoutineDatabaseState;
@@ -78,22 +78,27 @@ export function loadDatabaseState(): RoutineDatabaseState {
       !Array.isArray(parsed.symptoms)
     ) {
       const initialState = createInitialDatabaseState();
-      saveDatabaseState(initialState);
+      saveDatabaseState(initialState, storageKey);
       return initialState;
     }
     const migrated = clearLegacyDemoProgress(parsed);
-    if (migrated !== parsed) saveDatabaseState(migrated);
+    if (migrated !== parsed) saveDatabaseState(migrated, storageKey);
     return migrated;
   } catch {
     return createInitialDatabaseState();
   }
 }
 
-export function saveDatabaseState(state: RoutineDatabaseState): void {
+export function saveDatabaseState(
+  state: RoutineDatabaseState,
+  storageKey = STORAGE_KEY
+): boolean {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage quota issues in restricted preview environments
+    window.localStorage.setItem(storageKey, JSON.stringify(state));
+    return true;
+  } catch (error) {
+    console.error('Unable to save routine data', error);
+    return false;
   }
 }
 
