@@ -40,17 +40,14 @@ jobs:
       - name: Decode release keystore
         run: |
           echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/lifelines-release.jks
-          cat <<EOF > android/keystore.properties
-          storePassword=${{ secrets.ANDROID_STORE_PASSWORD }}
-          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
-          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
-          storeFile=lifelines-release.jks
-          EOF
+
       - name: Build signed release APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/android/app/lifelines-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: npm run apk:release
       - uses: softprops/action-gh-release@v2
         with:
           files: android/app/build/outputs/apk/release/*.apk
