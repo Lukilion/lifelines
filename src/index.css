@@ -45,7 +45,7 @@
 }
 
 .lifelines-mobile-shell main {
-  overscroll-behavior-y: contain;
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
 }
 

@@ -779,7 +779,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
   // =========================================================================
   const renderSplashPanel = () => (
     <div
-      className={`lifelines-mobile-shell flex min-h-screen w-full flex-col justify-between relative overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] ${phoneShellClass}`}
+      className={`lifelines-mobile-shell flex min-h-[100dvh] w-full flex-col justify-between relative overflow-x-hidden overflow-y-auto pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] ${phoneShellClass}`}
     >
       {/* Top Bar */}
       <div className="px-5 pt-5 flex items-center justify-between gap-2 relative z-10">
@@ -2480,7 +2480,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
 
     return (
       <div
-        className={`lifelines-mobile-shell min-h-screen w-full flex flex-col relative pt-[env(safe-area-inset-top)] ${phoneShellClass}`}
+        className={`lifelines-mobile-shell h-[100dvh] w-full flex flex-col overflow-hidden relative pt-[env(safe-area-inset-top)] ${phoneShellClass}`}
       >
         {renderArchedHeader({
           onBack: () =>
@@ -2494,7 +2494,7 @@ export const LifeLinesApp: React.FC<LifeLinesAppProps> = ({
           </div>
         )}
 
-        <main className="flex-1 overflow-y-auto px-4 pb-28 pt-1">
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-1">
           {mobileTab === 'steps' && renderStepsContent()}
           {mobileTab === 'care' &&
             renderCareProfileContent((sub) => navigateMobileTab(sub))}
