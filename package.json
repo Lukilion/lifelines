@@ -1,7 +1,7 @@
 {
   "name": "life-lines",
   "private": true,
-  "version": "1.0.0",
+  "version": "v1.0.1",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
