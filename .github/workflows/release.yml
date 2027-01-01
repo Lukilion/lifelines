@@ -12,31 +12,59 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm ci
-      - run: npm run build
-      - run: npm run desktop:build
-      - uses: softprops/action-gh-release@v2
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npm run lint
+
+      - name: Build Windows installer (.exe)
+        run: |
+          npm run build
+          npx electron-builder --win nsis --publish never
+
+      - name: Publish Windows assets to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          files: release-exe/*.exe
+          generate_release_notes: true
+          files: |
+            release-exe/*.exe
+            release-exe/*.blockmap
+            release-exe/latest.yml
 
   build-android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - uses: actions/setup-java@v4
+          node-version: '24'
+          cache: npm
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - run: npm ci
-      - run: npm run build
-      - run: npx cap sync android
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npm run lint
+
       - name: Decode release keystore
         run: |
           echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/lifelines-release.jks
@@ -48,6 +76,9 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: npm run apk:release
-      - uses: softprops/action-gh-release@v2
+
+      - name: Publish Android APK to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          files: android/app/build/outputs/apk/release/*.apk
+          generate_release_notes: true
+          files: release/LifeLines-release.apk
