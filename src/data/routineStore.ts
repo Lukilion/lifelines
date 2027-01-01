@@ -6,7 +6,7 @@ import {
   StepItem,
   SymptomLog,
 } from '../types/routine';
-import { createInitialDatabaseState, getTodayDateString } from './seedData';
+import { createInitialDatabaseState, DEFAULT_STEPS, getTodayDateString } from './seedData';
 
 const STORAGE_KEY = 'careplan_room_store_v2';
 const LEGACY_DEMO_SYMPTOM_NOTES = new Set([
@@ -61,6 +61,26 @@ function clearLegacyDemoProgress(state: RoutineDatabaseState): RoutineDatabaseSt
   };
 }
 
+function migrateLegacySteps(state: RoutineDatabaseState): RoutineDatabaseState {
+  const hasLegacyStep1 = state.steps.some(
+    (s) => s.stepId === 1 && s.title === 'Warm Fennel & Cumin Infusion'
+  );
+  if (!hasLegacyStep1) return state;
+
+  return {
+    ...state,
+    planConfigs: state.planConfigs.map((plan) => ({
+      ...plan,
+      stepTimeOverrides: null,
+    })),
+    steps: DEFAULT_STEPS.map((s) => ({
+      ...s,
+      ingredientsEnglish: [...s.ingredientsEnglish],
+      ingredientsLocal: [...s.ingredientsLocal],
+    })),
+  };
+}
+
 export function loadDatabaseState(storageKey = STORAGE_KEY): RoutineDatabaseState {
   try {
     const raw = window.localStorage.getItem(storageKey);
@@ -81,7 +101,7 @@ export function loadDatabaseState(storageKey = STORAGE_KEY): RoutineDatabaseStat
       saveDatabaseState(initialState, storageKey);
       return initialState;
     }
-    const migrated = clearLegacyDemoProgress(parsed);
+    const migrated = migrateLegacySteps(clearLegacyDemoProgress(parsed));
     if (migrated !== parsed) saveDatabaseState(migrated, storageKey);
     return migrated;
   } catch {

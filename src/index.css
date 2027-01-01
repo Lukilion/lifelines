@@ -38,6 +38,90 @@
   }
 }
 
+/* Mobile-only Google / Material 3 typography & touch standards */
+.lifelines-mobile-shell {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.lifelines-mobile-shell main {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lifelines-mobile-shell button,
+.lifelines-mobile-shell [role="button"],
+.lifelines-mobile-shell input,
+.lifelines-mobile-shell select,
+.lifelines-mobile-shell textarea {
+  touch-action: manipulation;
+}
+
+.lifelines-mobile-shell button,
+.lifelines-mobile-shell [role="button"] {
+  min-height: 48px;
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1), opacity 120ms ease;
+}
+
+.lifelines-mobile-shell button:active:not(:disabled),
+.lifelines-mobile-shell [role="button"]:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.lifelines-mobile-shell button:focus-visible,
+.lifelines-mobile-shell [role="button"]:focus-visible {
+  outline: 2px solid #c34afd;
+  outline-offset: 2px;
+}
+
+/* 1. Main headings: 16px (text-xl / h1 / h2) */
+.lifelines-mobile-shell h1,
+.lifelines-mobile-shell h2,
+.lifelines-mobile-shell .text-xl,
+.lifelines-mobile-shell .text-lg {
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+/* 3b. Step titles: 16px (text-base) */
+.lifelines-mobile-shell .text-base {
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+/* 3a. Normal text: 9px (text-sm) */
+.lifelines-mobile-shell .text-sm {
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+/* 2. Subheadings: 11px (h3 and bold/semibold text-sm headings) */
+.lifelines-mobile-shell h3,
+.lifelines-mobile-shell .text-sm.font-bold,
+.lifelines-mobile-shell .text-sm.font-semibold,
+.lifelines-mobile-shell .text-sm.font-extrabold {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* 4. Compact ingredient/helper labels: 8px (text-xs and micro labels) */
+.lifelines-mobile-shell .text-xs,
+.lifelines-mobile-shell .text-\[11px\],
+.lifelines-mobile-shell .text-\[10px\] {
+  font-size: 8px;
+  line-height: 1.35;
+}
+
+html[lang="ur"] .lifelines-mobile-shell h1,
+html[lang="ur"] .lifelines-mobile-shell h2,
+html[lang="ur"] .lifelines-mobile-shell h3,
+html[lang="ur"] .lifelines-mobile-shell .text-xl,
+html[lang="ur"] .lifelines-mobile-shell .text-base,
+html[lang="ur"] .lifelines-mobile-shell .text-sm,
+html[lang="ur"] .lifelines-mobile-shell .text-xs {
+  line-height: 1.85;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
