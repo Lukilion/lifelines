@@ -42,7 +42,13 @@ autoUpdater.on('update-not-available', (info) => {
 });
 autoUpdater.on('update-downloaded', (info) => {
   sendUpdateStatus('ready', { version: info.version });
-  setTimeout(() => autoUpdater.quitAndInstall(false, true), 900);
+  setTimeout(() => {
+    app.removeAllListeners('window-all-closed');
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.destroy();
+    }
+    autoUpdater.quitAndInstall(false, true);
+  }, 900);
 });
 autoUpdater.on('error', (error) => {
   const isMissingRelease =
